@@ -435,6 +435,99 @@ try {
   ok(await until(() => db("meta/tally/count") === c13 + 1), "+1 a la meta desde el celular");
 
   // ======================================================================
+  console.log("\n13b) Números que caen (+5 min) en OBS");
+  fb.adminWrite("style/pops", { dur: 1.5, max: 6 });          // rápido para la prueba
+  await obs.evaluate(() => {
+    window.__popLog = [];
+    const box = document.getElementById("pops");
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) {
+      if (!n.classList || !n.classList.contains("pop")) continue;
+      const r = n.getBoundingClientRect(), t = document.getElementById("tmr").getBoundingClientRect();
+      const f = n.querySelector(".pf");
+      window.__popLog.push({ text: f.firstElementChild.textContent, lab: (f.querySelector(".pl") || {}).textContent || "", color: getComputedStyle(f).color,
+        side: n.classList.contains("l") ? "l" : "r", overlap: !(r.right <= t.left || r.left >= t.right || r.bottom <= t.top || r.top >= t.bottom),
+        live: box.querySelectorAll(".pop").length, fs: parseFloat(n.style.fontSize), inside: r.left >= 0 && r.right <= window.innerWidth, delay: n.dataset.ts ? Date.now() - Number(n.dataset.ts) : -1 });
+    } }).observe(box, { childList: true });
+  });
+  const plog = () => obs.evaluate(() => window.__popLog);
+  const GREEN = "rgb(61, 255, 138)", BLUE = "rgb(61, 139, 255)", RED = "rgb(255, 77, 109)";
+  const since = async () => (await plog()).length;
+  let n0 = await since();
+  sub("PopFan");
+  ok(await until(async () => (await plog()).slice(n0).some((p) => p.text === "+5 min" && /Sub T1 de PopFan/.test(p.lab))), "sub: sale '+5 min' con etiqueta", (await plog()).slice(n0));
+  let p1 = (await plog()).slice(n0).find((p) => p.text === "+5 min");
+  ok(p1 && p1.color === GREEN, "en verde", p1 && p1.color);
+  ok(p1 && !p1.overlap, "a un lado, sin tapar el timer");
+  n0 = await since();
+  massGift("Popper", 5, "GIDPOP");
+  await until(async () => (await plog()).slice(n0).filter((p) => /Regalo de Popper \d\/5/.test(p.lab)).length >= 4, 8000);
+  await obs.screenshot({ path: path.join(HERE, "shot-obs-pops.png") }).catch(() => {});
+  ok(await until(async () => (await plog()).slice(n0).filter((p) => /Regalo de Popper \d\/5/.test(p.lab)).length === 5, 8000), "regalo de 5: salen 5 números, uno por sub");
+  const g5 = (await plog()).slice(n0).filter((p) => /Regalo de Popper/.test(p.lab));
+  ok(g5.every((p) => p.text === "+5 min" && !p.overlap), "cada uno '+5 min' y ninguno tapa el timer");
+  ok(new Set(g5.map((p) => p.side)).size === 2, "repartidos a los dos lados", g5.map((p) => p.side));
+  n0 = await since();
+  await pc.fill("#adjS", "200"); await pc.click('[data-adj="1"][data-sign="1"]');
+  ok(await until(async () => (await plog()).slice(n0).some((p) => p.text === "+3 min 20 seg")), "200 seg a mano: '+3 min 20 seg'", (await plog()).slice(n0).map((p) => p.text));
+  n0 = await since();
+  await pc.click("#btnBoostPlay");
+  await until(() => db("boost/isRunning") === true);
+  sub("PopMult");
+  ok(await until(async () => (await plog()).slice(n0).some((p) => p.text === "+15 min" && /x3/.test(p.lab))), "con multiplicador x3: '+15 min' y la etiqueta dice x3");
+  ok((await plog()).slice(n0).find((p) => p.text === "+15 min").color === BLUE, "en azul");
+  await pc.click("#btnBoostPause");
+  n0 = await since();
+  await pc.click('[data-qadj="-300"]');
+  ok(await until(async () => (await plog()).slice(n0).some((p) => p.text === "-5 min" && p.color === RED)), "quitar 5 min: '-5 min' en rojo");
+  // interruptores
+  await pc.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
+  await pc.uncheck("#popManualOn");
+  await until(() => db("style/pops/manualOn") === false);
+  n0 = await since();
+  await pc.click('[data-qadj="60"]');
+  await sleep(1500);
+  ok((await plog()).length === n0, "con 'lo que se suma a mano' apagado, el +1m manual no sale");
+  await pc.check("#popManualOn");
+  // color elegido en el panel
+  await pc.evaluate(() => { const el = document.querySelector('[data-pc="bits"]'); el.value = "#ff9900"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+  ok(await until(() => db("style/pops/bits") === "#ff9900"), "color de bits cambiado desde el panel");
+  n0 = await since();
+  cheer("PopBits", 100);
+  ok(await until(async () => (await plog()).slice(n0).some((p) => /100 bits de PopBits/.test(p.lab) && p.color === "rgb(255, 153, 0)")), "los bits salen del color elegido");
+  // botón de prueba
+  n0 = await since();
+  await pc.click('[data-poptest="odd"]');
+  ok(await until(async () => (await plog()).slice(n0).some((p) => p.text === "+3 min 20 seg" && /Prueba/.test(p.lab))), "botón PROBAR se ve en OBS");
+  // tamaño fijo (sin reducción): todos con el mismo tamaño
+  ok((await plog()).every((p) => p.inside), "ninguno se sale de la pantalla por los lados", (await plog()).filter((p) => !p.inside));
+  ok((await plog()).filter((p) => !/Regalo de Popper [45]/.test(p.lab)).every((p) => p.delay < 1500), "salen al momento (menos de 1.5 s después del evento)", (await plog()).map((p) => p.delay));
+  const sizes = new Set((await plog()).map((p) => Math.round(p.fs)));
+  ok(sizes.size === 1, "todos del mismo tamaño", [...sizes]);
+  // se borran solos
+  ok(await until(() => obs.evaluate(() => document.querySelectorAll("#pops .pop").length === 0), 6000), "se desvanecen y se borran solos");
+
+  console.log("\n13c) Avalancha: regalo de 60 subs (que no se trabe)");
+  n0 = await since();
+  await obs.evaluate(() => { window.__popStats.maxLive = 0; window.__popStats.merged = 0; });
+  const tBefore = (await obs.textContent("#tmr .t-front")).trim();
+  massGift("Ballena", 60, "GID60");
+  ok(await until(() => db("meta/tally/count") >= 60, 9000), "la meta cuenta las 60");
+  await sleep(1200);
+  const tDuring = (await obs.textContent("#tmr .t-front")).trim();
+  ok(tDuring !== tBefore, "el timer sigue corriendo y actualizándose durante la avalancha", [tBefore, tDuring]);
+  const st = await obs.evaluate(() => window.__popStats);
+  ok(st.maxLive <= 6, "nunca más números a la vez que el máximo (6)", st.maxLive);
+  ok(st.merged > 0, "lo que pasó de 30 en fila se juntó en uno", st);
+  ok(await until(() => obs.evaluate(() => document.querySelectorAll("#pops .pop").length === 0), 15000), "al rato no queda ninguno en pantalla");
+  ok(Object.keys(db("pops") || {}).every((k) => /^[\w-]+$/.test(k)), "avisos guardados con claves válidas");
+
+  console.log("\n13d) Recargar el overlay no repite números viejos");
+  await obs.reload();
+  await obs.waitForLoadState("load");
+  await sleep(2500);
+  ok(await obs.evaluate(() => window.__popStats.shown === 0), "al recargar no salen los de antes");
+  ok(await until(() => Object.values(db("presence") || {}).some((p) => p.where === "Overlay OBS" && p.irc), 8000), "OBS vuelve a escuchar el chat");
+
   console.log("\n14) Si OBS se cae, la PC cuenta sola (respaldo)");
   await obs.close();
   ok(await until(() => !Object.values(db("presence") || {}).some((p) => p.where === "Overlay OBS")), "OBS ya no aparece conectado");
@@ -490,6 +583,7 @@ try {
   sub("Tarde");
   ok(await until(() => db("meta/tally/count") === c15 + 1), "una sub después del final: la meta sí la cuenta");
   ok(await until(() => hist().some((h) => /Tarde/.test(h.text) && h.kind === "skip")), "el tiempo no: queda en naranja 'no sumó'");
+  ok(!Object.values(db("pops") || {}).some((p) => /Tarde/.test(p.lab || "")), "y no sale ningún número en pantalla");
   ok(db("timer/remainingMs") === 0 && db("timer/isRunning") === false, "el timer sigue en 0", db("timer"));
 
   console.log("\n15d) Interruptor del celular: activar escucha");

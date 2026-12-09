@@ -159,6 +159,17 @@ Revisa arriba del panel las dos luces:
 - Si las reglas de Firebase están viejas (por ejemplo, sin `bits`), arriba del panel sale una **franja roja** que dice qué no se puede guardar. Se arregla publicando `database.rules.json` (paso 7).
 - Mientras tanto el tiempo de los bits **sí se suma al momento**. Los bits que no entraron al total quedan **pendientes** en esa copia y se suman solos en cuanto se pueda; en el historial sale "bits pendientes" y después "Se sumaron N bits que habían quedado pendientes". No hay que corregir nada a mano.
 
+### Números que caen (+5 min)
+
+Cada vez que se suma tiempo, a los lados del timer sale el número (**+5 min**, **+3 min 20 seg**) con una etiqueta chica ("Sub T1 de Fulano") y va bajando hasta desvanecerse. No tapa el timer ni se sale de la pantalla.
+
+- **Uno por cada cosa**: un regalo de 5 subs = 5 números repartidos alrededor.
+- Colores en el panel, en **Números que caen**: uno por tipo (subs, bits, follows, raids, donaciones, a mano; verde por defecto), **con multiplicador** (azul) y **quitar tiempo** (rojo).
+- Se ajusta: tamaño, tiempo de caída, cuánto baja, cuándo empieza a desvanecerse, separación del timer, máximo a la vez y lados. Interruptores para apagarlo todo, la etiqueta, lo que se suma a mano y lo que se quita.
+- Los botones **Probar** lo muestran en OBS sin sumar tiempo.
+- Lo que no suma (timer terminado, follow repetido) no sale.
+- **Para que OBS no se trabe**: solo se mueven posición y transparencia (lo hace la tarjeta de video), salen en fila sin pasar del máximo a la vez, y si llega una avalancha (más de 30 esperando) se juntan en un solo número. Cada número se borra solo al terminar. Si algo de esto fallara, el timer no se ve afectado: va aparte.
+
 ### Todo queda en el historial
 
 Cada evento que llega queda anotado aunque no sume: raids apagados o con menos del mínimo de viewers, cheers con los bits en 0 en Precios, follows que no suman (con el motivo), subs después de que el timer terminó.

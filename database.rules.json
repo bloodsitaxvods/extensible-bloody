@@ -16,32 +16,64 @@
       ".read": true,
       ".write": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
       ".validate": "newData.hasChildren(['isRunning', 'endTime', 'remainingMs'])",
-      "isRunning": { ".validate": "newData.isBoolean()" },
-      "ended": { ".validate": "newData.isBoolean()" },
-      "endTime": { ".validate": "newData.isNumber() && newData.val() >= 0" },
-      "remainingMs": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 31536000000" },
-      "$other": { ".validate": false }
+      "isRunning": {
+        ".validate": "newData.isBoolean()"
+      },
+      "ended": {
+        ".validate": "newData.isBoolean()"
+      },
+      "endTime": {
+        ".validate": "newData.isNumber() && newData.val() >= 0"
+      },
+      "remainingMs": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 31536000000"
+      },
+      "$other": {
+        ".validate": false
+      }
     },
     "boost": {
       ".read": true,
       ".write": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
-      "isRunning": { ".validate": "newData.isBoolean()" },
-      "visible": { ".validate": "newData.isBoolean()" },
-      "endTime": { ".validate": "newData.isNumber() && newData.val() >= 0" },
-      "remainingMs": { ".validate": "newData.isNumber() && newData.val() >= 0" },
-      "factor": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20" },
-      "cats": {
-        "$cat": { ".validate": "newData.isBoolean()" }
+      "isRunning": {
+        ".validate": "newData.isBoolean()"
       },
-      "$other": { ".validate": false }
+      "visible": {
+        ".validate": "newData.isBoolean()"
+      },
+      "endTime": {
+        ".validate": "newData.isNumber() && newData.val() >= 0"
+      },
+      "remainingMs": {
+        ".validate": "newData.isNumber() && newData.val() >= 0"
+      },
+      "factor": {
+        ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20"
+      },
+      "cats": {
+        "$cat": {
+          ".validate": "newData.isBoolean()"
+        }
+      },
+      "$other": {
+        ".validate": false
+      }
     },
     "uptime": {
       ".read": true,
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
-      "start": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now + 120000" },
-      "visible": { ".validate": "newData.isBoolean()" },
-      "hideMain": { ".validate": "newData.isBoolean()" },
-      "$other": { ".validate": false }
+      "start": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now + 120000"
+      },
+      "visible": {
+        ".validate": "newData.isBoolean()"
+      },
+      "hideMain": {
+        ".validate": "newData.isBoolean()"
+      },
+      "$other": {
+        ".validate": false
+      }
     },
     "metaSubs": {
       ".read": true,
@@ -70,14 +102,22 @@
     "prices": {
       ".read": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
-      "$key": { ".validate": "(newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000) || newData.isBoolean()" }
+      "$key": {
+        ".validate": "(newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000) || newData.isBoolean()"
+      }
     },
     "config": {
       ".read": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
-      "clientId": { ".validate": "newData.isString() && newData.val().length <= 100" },
-      "token": { ".validate": "newData.isString() && newData.val().length <= 200" },
-      "$other": { ".validate": false }
+      "clientId": {
+        ".validate": "newData.isString() && newData.val().length <= 100"
+      },
+      "token": {
+        ".validate": "newData.isString() && newData.val().length <= 200"
+      },
+      "$other": {
+        ".validate": false
+      }
     },
     "history": {
       ".read": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
@@ -85,31 +125,57 @@
       ".indexOn": "ts",
       "$id": {
         ".validate": "newData.hasChildren(['ts', 'kind', 'text'])",
-        "ts": { ".validate": "newData.isNumber()" },
-        "kind": { ".validate": "newData.isString() && newData.val().length <= 20" },
-        "text": { ".validate": "newData.isString() && newData.val().length <= 300" },
-        "note": { ".validate": "newData.isString() && newData.val().length <= 300" },
-        "by": { ".validate": "newData.isString() && newData.val().length <= 80" },
-        "delta": { ".validate": "newData.isNumber()" },
-        "$other": { ".validate": false }
+        "ts": {
+          ".validate": "newData.isNumber()"
+        },
+        "kind": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "text": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "delta": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "events": {
       ".read": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
       ".write": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
       ".indexOn": ".value",
-      "$id": { ".validate": "newData.isNumber()" }
+      "$id": {
+        ".validate": "newData.isNumber()"
+      }
     },
     "follows": {
       ".read": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
       ".write": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
       "$id": {
         ".validate": "newData.isNumber() || newData.hasChildren(['t', 's'])",
-        "t": { ".validate": "newData.isNumber()" },
-        "fa": { ".validate": "newData.isNumber()" },
-        "s": { ".validate": "newData.isString() && newData.val().length <= 10" },
-        "was": { ".validate": "newData.isString() && newData.val().length <= 10" },
-        "$other": { ".validate": false }
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "fa": {
+          ".validate": "newData.isNumber()"
+        },
+        "s": {
+          ".validate": "newData.isString() && newData.val().length <= 10"
+        },
+        "was": {
+          ".validate": "newData.isString() && newData.val().length <= 10"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "followsMeta": {
@@ -132,11 +198,25 @@
       "tally": {
         ".read": true,
         ".write": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
-        "count": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000" },
-        "updated": { ".validate": "newData.isNumber()" },
-        "locks": { "$k": { ".validate": "newData.isNumber()" } },
-        "bulks": { "$g": { ".validate": "newData.hasChildren()" } },
-        "$other": { ".validate": false }
+        "count": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+        },
+        "updated": {
+          ".validate": "newData.isNumber()"
+        },
+        "locks": {
+          "$k": {
+            ".validate": "newData.isNumber()"
+          }
+        },
+        "bulks": {
+          "$g": {
+            ".validate": "newData.hasChildren()"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
       },
       "goal": {
         ".read": true,
@@ -155,8 +235,12 @@
         ".write": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
         "$id": {
           ".validate": "newData.hasChildren(['ts', 'kind', 'text'])",
-          "text": { ".validate": "newData.isString() && newData.val().length <= 300" },
-          "note": { ".validate": "newData.isString() && newData.val().length <= 300" }
+          "text": {
+            ".validate": "newData.isString() && newData.val().length <= 300"
+          },
+          "note": {
+            ".validate": "newData.isString() && newData.val().length <= 300"
+          }
         }
       },
       "presence": {
@@ -166,9 +250,17 @@
       "stages": {
         ".read": true,
         ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
-        "per": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10000" },
-        "order": { "$i": { ".validate": "newData.isString() && newData.val().length <= 40" } },
-        "$other": { ".validate": false }
+        "per": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10000"
+        },
+        "order": {
+          "$i": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
       },
       "visible": {
         ".read": true,
@@ -179,9 +271,40 @@
     "bits": {
       ".read": true,
       ".write": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
-      "total": { ".validate": "newData.isNumber() && newData.val() >= 0" },
-      "updated": { ".validate": "newData.isNumber()" },
-      "$other": { ".validate": false }
+      "total": {
+        ".validate": "newData.isNumber() && newData.val() >= 0"
+      },
+      "updated": {
+        ".validate": "newData.isNumber()"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "pops": {
+      ".read": true,
+      ".write": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
+      "$id": {
+        ".validate": "newData.hasChildren(['ts', 'd', 'k'])",
+        "ts": {
+          ".validate": "newData.isNumber()"
+        },
+        "d": {
+          ".validate": "newData.isNumber() && newData.val() >= -31536000000 && newData.val() <= 31536000000"
+        },
+        "k": {
+          ".validate": "newData.isString() && newData.val().length <= 10"
+        },
+        "lab": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "m": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
