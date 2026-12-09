@@ -81,8 +81,18 @@ Con esto:
 
 En el panel del timer:
 1. **Precios**: revisa cuánto suma cada sub, bits, raid y donación. Dale **GUARDAR PRECIOS**.
-2. **Pon el tiempo exacto**: el tiempo con el que arranca el extensible.
-3. **Tiempo total**: cuando empiece el directo, **EMPEZÓ AHORA**.
+2. **Pon el tiempo exacto**: el tiempo con el que arranca el extensible. Antes de cambiarlo te pregunta "¿de X a Y?" y cuánto suma o quita, para que un dedazo no borre horas.
+3. **Tiempo total**: cuando empiece el extensible, **EMPEZÓ AHORA**. Si ya empezó antes, escribe la **fecha** y la **hora de inicio** (en hora de Perú) y dale **GUARDAR INICIO**: te dice en cuánto va a quedar antes de guardar. **REINICIAR A 0** lo deja en 00:00:00 detenido.
+4. **Mostrar u ocultar en OBS**: el tiempo total y el multiplicador tienen su botón **MOSTRAR EN OVERLAY** y un indicador **EN OBS / OCULTO EN OBS**. Lo que está oculto se ve tenue en la vista previa del panel (para que lo puedas acomodar) y no sale en OBS. El PLAY del multiplicador ya no lo muestra solo.
+
+### Quién escucha el chat
+
+Arriba del panel, junto a las luces, está **Este panel**:
+- **Verde, "escucha el chat (respaldo)"**: este panel también cuenta si el overlay de OBS se cae. Es lo normal en tu PC.
+- **Naranja, "no escucha el chat"**: el panel no cuenta solo, pero puedes hacer todo a mano. En el **celular viene así por defecto**: al bloquearse el celular se duerme, y solo retrasaría a las demás copias.
+- Tócalo para cambiarlo (la página se recarga). Se guarda en ese navegador.
+
+El overlay de OBS siempre es el primero en contar; los paneles que escuchan son el respaldo.
 
 En el mismo panel, sección **Meta de subs**:
 1. **Cambiar cada**: cada cuántas subs pasa al siguiente contenedor (por ejemplo 15) > **GUARDAR**.
@@ -172,3 +182,11 @@ Si también te llegó un aviso de **clave de API expuesta en GitHub**: en una ap
 ## Follows (opcional)
 
 En el panel del timer > **Conexión Twitch**: Client ID de tu app de dev.twitch.tv y **AUTORIZAR** con tu cuenta de mod. En la app de Twitch, la URL de redirección tiene que ser exactamente la del panel nuevo.
+
+- La **primera vez** que se conectan los follows se importan solos los seguidores que ya tenía el canal. Así, quien ya seguía y da unfollow + follow **no suma**.
+- **IMPORTAR SEGUIDORES ACTUALES** lo repite cuando quieras (no suma tiempo ni borra nada).
+- Todo follow que llega queda en el historial: en verde si sumó, en naranja "no sumó" si esa persona ya seguía o ya había dado follow, o si los follows están apagados.
+
+## Cuando cambies `database.rules.json`
+
+Cada vez que este archivo cambie en el repo, hay que pegarlo otra vez en Firebase > Realtime Database > **Reglas** > **Publicar**. Las reglas actuales, además de decir quién puede escribir, revisan **qué** se escribe: el timer, el multiplicador, el tiempo total, los bits y la meta solo aceptan números y valores válidos (nada de tiempos negativos, multiplicador arriba de x20, inicio en el futuro ni campos raros).

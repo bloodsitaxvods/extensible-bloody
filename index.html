@@ -49,6 +49,7 @@
   .tmr.hide-main { visibility: hidden; }                       /* en OBS desaparece */
   body:not(.display) .tmr.hide-main { visibility: visible; opacity: .22; }  /* en el panel se ve tenue */
   #btnMainShow.on { border-color: var(--accent-2); color: var(--accent-2); background: rgba(255,154,213,.1); }
+  body:not(.display) .ghost-el { opacity: .22; }                 /* oculto en OBS: en el panel se ve tenue */
   /* tiempo total del directo, encima del timer principal */
   .tmr0 { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; line-height: 1;
     font-variant-numeric: tabular-nums; display: none; }
@@ -327,6 +328,22 @@
   .up-start .up-lbl { font-size: 11px; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
   .up-start .up-val { font-size: 15px; color: var(--text); }
   #btnUpShow.on { border-color: var(--accent-2); color: var(--accent-2); background: rgba(255,154,213,.1); }
+  .up-inputs { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(130px, 1fr) auto; gap: 10px; align-items: end; margin-top: 14px; }
+  .up-inputs .field label { font-size: 11px; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
+  .up-inputs input { color-scheme: dark; font-size: 16px; }
+  .up-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .up-local { font-size: 12px; color: var(--accent-2); min-height: 15px; }
+  @media (max-width: 560px) { .up-inputs { grid-template-columns: 1fr 1fr; } .up-inputs > button { grid-column: 1 / -1; } }
+  /* indicador EN OBS / OCULTO */
+  .vis { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    letter-spacing: .12em; text-transform: uppercase; border: 1px solid var(--border); color: var(--muted); background: var(--bg); white-space: nowrap; }
+  .vis::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .vis.on { color: #C8FFE9; border-color: var(--ok); background: rgba(92,242,184,.12); }
+  .vis.on::before { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .head-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .listen-chip { cursor: pointer; font-family: var(--mono); }
+  .listen-chip.off { background: rgba(255,179,107,.08); border-color: rgba(255,179,107,.45); color: #FFD9B3; }
+  .listen-chip.off .ld { background: var(--warn); box-shadow: 0 0 10px var(--warn); animation: none; }
 
   /* doble tiempo */
   .boost-block { border-color: rgba(255,46,147,.55); background: linear-gradient(180deg, #2E0A22 0%, var(--panel) 75%); }
@@ -350,6 +367,8 @@
   .hrow.x2 .hd { color: var(--x2); }
   .hrow.nometa { border-left-color: var(--nometa); background: rgba(92,200,255,.08); }
   .hrow.nometa .hd { color: var(--nometa); }
+  .hrow.info { border-left-color: var(--accent-2); }
+  .hrow.info .hd { color: var(--accent-2); }
   .legend { flex-wrap: wrap; }
   .factors { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .factors button { min-width: 64px; font-size: 16px; padding: 10px 14px; }
@@ -452,6 +471,7 @@
   <div class="ovlights">
     <div class="light" id="lightTimer" title="Overlay del timer en OBS con clave y chat conectado: cuenta tiempo y subs de la meta"><span class="ld"></span>Overlay timer <small id="lightTimerTx">sin contar</small></div>
     <div class="light" id="lightMeta" title="Overlay de la meta en OBS con clave (solo muestra; las subs las cuenta el timer)"><span class="ld"></span>Overlay meta <small id="lightMetaTx">sin contar</small></div>
+    <button class="light listen-chip" id="listenChip" title="Si este panel también escucha el chat, sirve de respaldo por si OBS se cae. En celular conviene apagarlo."><span class="ld"></span>Este panel <small id="listenTx">...</small></button>
   </div>
 
   <div class="preview" id="preview"><div class="obs1080" id="obs1080">
@@ -615,7 +635,10 @@
   <div class="block boost-block" id="boostBlock">
     <div class="block-head">
       <div class="title">Multiplicador <span id="boostTitleX" style="text-transform:none">x2</span></div>
-      <div class="status" id="boostStatus"><span class="dot"></span><span id="boostText">INACTIVO</span></div>
+      <div class="head-right">
+        <div class="status" id="boostStatus"><span class="dot"></span><span id="boostText">INACTIVO</span></div>
+        <span class="vis" id="boostVis">OCULTO EN OBS</span>
+      </div>
     </div>
     <div class="boost-top">
       <div class="boost-clock" id="boostClock">00:00</div>
@@ -654,23 +677,31 @@
   <!-- TIEMPO TOTAL -->
   <div class="block up-block">
     <div class="block-head">
-      <div class="title">Tiempo total</div>
-      <button class="fit ghost" id="btnUpShow">MOSTRAR EN OVERLAY</button>
+      <div class="title">Tiempo total <small>cuenta desde que empezó el extensible</small></div>
+      <div class="head-right">
+        <span class="vis" id="upVis">OCULTO EN OBS</span>
+        <button class="fit ghost" id="btnUpShow">MOSTRAR EN OVERLAY</button>
+      </div>
     </div>
     <div class="up-row">
       <div class="up-clock" id="upClock">00:00:00</div>
       <div class="up-start">
-        <span class="up-lbl">Inicio del directo</span>
+        <span class="up-lbl">Inicio del extensible</span>
         <span class="up-val" id="upStartLbl">Sin definir</span>
+        <span class="up-local" id="upLocalLbl"></span>
       </div>
     </div>
-    <div class="row" style="margin-top:14px;">
-      <input type="datetime-local" id="upStartInput">
+    <div class="up-inputs">
+      <div class="field"><label for="upDate">Fecha de inicio</label><input type="date" id="upDate"></div>
+      <div class="field"><label for="upTime">Hora de inicio (Perú)</label><input type="time" id="upTime" step="1"></div>
       <button class="fit" id="btnUpSave">GUARDAR INICIO</button>
-      <button class="fit primary" id="btnUpNow">EMPEZÓ AHORA</button>
-      <button class="fit ghost" id="btnUpReset">REINICIAR A 0</button>
     </div>
-    <p class="hint">La fecha y hora se escriben en la hora de tu dispositivo.</p>
+    <div class="up-actions">
+      <button class="fit primary" id="btnUpNow">EMPEZÓ AHORA</button>
+      <button class="fit ghost danger" id="btnUpReset">REINICIAR A 0</button>
+    </div>
+    <div class="flash" id="upFlash"></div>
+    <p class="hint">La fecha y la hora van en <b>hora de Perú</b> (UTC-5), así el panel muestra lo mismo en cualquier celular o PC. Si tu dispositivo está en otra hora, abajo del inicio te sale la equivalencia. REINICIAR A 0 deja el tiempo total en 00:00:00 detenido hasta que pongas un inicio.</p>
   </div>
 
   <!-- PRECIOS -->
@@ -740,6 +771,13 @@
       <button class="fit primary" id="btnAuth">AUTORIZAR</button>
       <button class="fit ghost" id="btnFolOff">Quitar</button>
     </div>
+    <hr>
+    <div class="sublabel">Seguidores que ya tenía el canal</div>
+    <div class="row">
+      <button class="fit" id="btnImportFol">IMPORTAR SEGUIDORES ACTUALES</button>
+      <span class="pnote" id="importInfo">Todavía no se importan.</span>
+    </div>
+    <p class="hint">Marca a todos los que ya siguen el canal como "ya contados": si dan unfollow y follow otra vez, no suman tiempo. Se hace solo la primera vez que se conectan los follows; el botón sirve para repetirlo cuando quieras (no borra nada ni suma tiempo).</p>
   </details>
 
   <!-- ESTILO -->
@@ -844,7 +882,7 @@
     <div class="hist" id="hist"></div>
     <div class="pager"><button class="ghost" id="histNewer">&lsaquo; Más recientes</button><span id="histInfo"></span><button class="ghost" id="histOlder">Más antiguos &rsaquo;</button></div>
     <div class="hist-foot">
-      <input type="text" id="myName" placeholder="Tu nombre (sale en lo manual)">
+      <input type="text" id="myName" maxlength="40" placeholder="Tu nombre (sale en lo manual)">
       <button class="ghost small danger" id="btnClearHist">Borrar</button>
     </div>
   </div>
@@ -973,6 +1011,12 @@
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
   const INSTANCE = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  // Quién escucha el chat de Twitch: el overlay de OBS con clave siempre; los paneles según
+  // el interruptor "Este panel escucha el chat" (en celular viene apagado: el celular se
+  // duerme y solo retrasaría al resto). Un panel que no escucha igual puede hacer todo a mano.
+  const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  const listenPref = lsGet("bs_listen");
+  const LISTENS = ROLE === "counter" || (ROLE === "admin" && (listenPref === null ? !IS_MOBILE : listenPref === "1"));
   let myName = DISPLAY ? "" : (lsGet("bs_timer_name") || "");
   const whereLabel = () => DISPLAY ? "Overlay OBS" : ("Panel" + (myName ? " · " + myName : ""));
 
@@ -1225,7 +1269,7 @@
     else if (!DISPLAY) set(pricesRef, DEFAULT_PRICES);
     pricesLoaded = true;
     hooks.prices();
-    if (!ircStarted) { ircStarted = true; ircConnect(); }  // no escuchar Twitch sin precios cargados
+    if (!ircStarted && LISTENS) { ircStarted = true; ircConnect(); }  // no escuchar Twitch sin precios cargados
   });
 
   /* ================= TIEMPO TOTAL DEL DIRECTO ================= */
@@ -1250,8 +1294,10 @@
   const upTimes = tmr0.querySelectorAll(".upt");
   let lastUp = "";
   function renderUptime() {
-    tmr0.classList.toggle("show", uptime.visible);
-    if (!uptime.visible) return;
+    // en OBS solo aparece si está marcado; en el panel siempre se ve (tenue si está oculto) para acomodarlo
+    tmr0.classList.toggle("show", DISPLAY ? uptime.visible : true);
+    if (!DISPLAY) tmr0.classList.toggle("ghost-el", !uptime.visible);
+    if (DISPLAY && !uptime.visible) return;
     const t = fmtUp(uptimeMs());
     if (t !== lastUp) { lastUp = t; upTimes.forEach((el) => { el.textContent = t; }); }
   }
@@ -1293,8 +1339,9 @@
   function renderBoost() {
     const rem = boostRemaining();
     const show = boost.visible && (boost.isRunning || rem > 0);
-    tmr2.classList.toggle("show", show);
-    if (show) {
+    tmr2.classList.toggle("show", DISPLAY ? show : true);
+    if (!DISPLAY) tmr2.classList.toggle("ghost-el", !show);
+    if (show || !DISPLAY) {
       const t = fmtBoost(rem);
       if (t !== lastT2) { lastT2 = t; t2Times.forEach((el) => { el.textContent = t; }); }
     }
@@ -1337,7 +1384,12 @@
       const t = performance.now();
       if (t - lastStatus > 250) { lastStatus = t; updateRunStatus(rem); }
     }
-    requestAnimationFrame(tick);
+    // Los números cambian una vez por segundo: basta revisar 10 veces por segundo en vez de 60
+    // (mucho menos trabajo para la PC del stream). Solo con imágenes animadas en el marco se usa
+    // requestAnimationFrame, y nunca en una pestaña oculta: ahí el navegador lo congela, y el panel
+    // de respaldo dejaría de cerrar el timer en 0 y de mostrar el tiempo real.
+    if (frames.length > 1 && !document.hidden) requestAnimationFrame(tick);
+    else setTimeout(tick, 100);
   }
   requestAnimationFrame(tick);
   renderStyle();
@@ -1380,10 +1432,10 @@
   }
 
   function addHistory(kind, text, deltaMs, note) {
-    const entry = { ts: now(), kind, text };
-    if (note) entry.note = note;
+    const entry = { ts: now(), kind, text: String(text).slice(0, 280) };
+    if (note) entry.note = String(note).slice(0, 280);
     if (deltaMs != null) entry.delta = Math.round(deltaMs);
-    if (kind === "manual" || kind === "manual-x2" || kind === "x2") entry.by = whereLabel();
+    if (kind === "manual" || kind === "manual-x2" || kind === "x2") entry.by = whereLabel().slice(0, 80);
     push(historyRef, entry).catch(() => {});
   }
 
@@ -1407,11 +1459,12 @@
   const bitsRef = ref(db, "bits");          // { total }  bits acumulados (para el contenedor de bits)
   const timeQueue = [];
   let timeBusy = false;
-  async function countEvent(lockPath, seconds, text, note, cat, bits = 0) {
+  // dupNote: si se pasa y el evento ya estaba contado, queda anotado como "no sumó" (follows)
+  async function countEvent(lockPath, seconds, text, note, cat, bits = 0, dupNote = "") {
     seconds = Math.max(0, num(seconds));
     bits = Math.max(0, Math.floor(num(bits)));
     if (seconds <= 0 && bits <= 0) return;
-    if (!(await claim(lockPath))) return;
+    if (!(await claim(lockPath))) { if (dupNote) addHistory("skip", text, null, dupNote); return; }
     const m = mult(cat);
     if (m > 1 && seconds > 0) text += " · " + fLabel(m);
     timeQueue.push({ ms: Math.round(seconds * m * 1000), text, note, x2: m > 1, bits });
@@ -1471,7 +1524,7 @@
   let ircLive = false;
   function announce() {
     if (!CAN_COUNT) return;
-    set(presRef, { where: whereLabel(), irc: ircLive, ts: now() }).catch(() => {});
+    set(presRef, { where: whereLabel(), irc: ircLive, listen: LISTENS, mobile: IS_MOBILE, ts: now() }).catch(() => {});
   }
   if (CAN_COUNT) onValue(ref(db, ".info/connected"), (s) => {
     if (s.val() === true) { onDisconnect(presRef).remove().catch(() => {}); announce(); }
@@ -1516,6 +1569,8 @@
   const metaTallyRef = ref(db, "meta/tally");
   const metaHistRef = ref(db, "meta/history");
   const H48 = 48 * 3600 * 1000;
+  const LOCK_TTL = 30 * 60 * 1000;  // candados de subs: 30 min
+  const BULK_TTL = 3 * 3600 * 1000; // regalos masivos ya revisados: 3 h
   const BULK_WAIT = 60000;          // espera antes de revisar un regalo masivo
   const BACKUP_DELAY = 1500;        // las copias de respaldo esperan esto por su lugar en la fila
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1580,8 +1635,14 @@
         out.after = cnt; out.delta = cnt - out.before;
       });
       if (!changed) return;
-      for (const k in locks) if (t - num(locks[k]) > H48) delete locks[k];
-      for (const k in bulks) if (bulks[k] && bulks[k].done && t - num(bulks[k].ts) > H48) delete bulks[k];
+      // Limpieza: el candado solo sirve para que las copias (OBS, paneles) no cuenten dos veces
+      // el MISMO aviso, que les llega con segundos de diferencia. Guardarlos 48 h hacía crecer
+      // este nodo con cada sub (y se reescribe completo en cada sub). Con 30 min basta y sobra.
+      for (const k in locks) if (t - num(locks[k]) > LOCK_TTL) delete locks[k];
+      for (const k in bulks) {
+        const b = bulks[k];
+        if (!b || (b.done && t - Math.max(num(b.ts), num(b.lt)) > BULK_TTL) || t - Math.max(num(b.ts), num(b.lt)) > H48) delete bulks[k];
+      }
       return { ...c, count: cnt, locks, bulks, updated: t };
     };
     return { fn, outs };
@@ -1610,15 +1671,19 @@
   }
 
   function metaHistory(kind, text, delta, note) {
-    const e = { ts: now(), kind, text: String(text).slice(0, 280), by: whereLabel() };
+    const e = { ts: now(), kind, text: String(text).slice(0, 280), by: whereLabel().slice(0, 80) };
     if (note) e.note = String(note).slice(0, 280);
     if (delta != null) e.delta = Math.round(delta);
     push(metaHistRef, e).catch(() => {});
   }
 
-  // respaldo: la primera copia con chat (por orden de id) cuenta al instante; las demás esperan
+  // respaldo: la primera copia con chat cuenta al instante; las demás esperan su turno.
+  // El overlay de OBS va siempre primero (es el contador principal); luego los paneles por id.
+  const isObs = (p) => String((p && p.where) || "").startsWith("Overlay");
   function myRank() {
-    const live = Object.entries(timerPresence).filter(([id, p]) => p && p.irc).map(([id]) => id).sort();
+    const live = Object.entries(timerPresence).filter(([id, p]) => p && p.irc)
+      .sort(([a, pa], [b, pb]) => (isObs(pb) - isObs(pa)) || (a < b ? -1 : a > b ? 1 : 0))
+      .map(([id]) => id);
     const i = live.indexOf(INSTANCE);
     return i < 0 ? live.length : i;
   }
@@ -1739,8 +1804,10 @@
         const plan = tags["msg-param-sub-plan"];
         const to = unesc(tags["msg-param-recipient-display-name"]) || "";
         const gid = giftId(tags);
+        const gMonths = parseInt(tags["msg-param-gift-months"], 10) || 1;
         countSub(gid ? { t: "gift", lock: tlock, gid, by: gifter } : { t: "one", lock: tlock }, plan,
-          `Sub ${planLabel(plan)} regalado por ${gifter}${to ? " a " + to : ""}`, skind);
+          `Sub ${planLabel(plan)} regalado por ${gifter}${to ? " a " + to : ""}`, skind,
+          () => gMonths > 1 ? `Regaló ${gMonths} meses juntos. Se contó como 1 sub; si quieres, suma el resto a mano.` : "");
         return;
       }
       // anuncio de regalo masivo: cuenta lo anunciado de una vez; los avisos sueltos que lleguen después no suman otra vez
@@ -1855,6 +1922,7 @@
   }
 
   async function leaderBeat() {
+    if (!LISTENS) return;            // un panel que no escucha el chat tampoco escucha follows
     try {
       if (!cfg.clientId || !cfg.token) {
         if (isLeader) {
@@ -1874,7 +1942,7 @@
       else if (!mine && isLeader) { isLeader = false; followStop(); }
     } catch (e) {}
   }
-  if (CAN_COUNT) setInterval(leaderBeat, 5000);
+  if (CAN_COUNT && LISTENS) setInterval(leaderBeat, 5000);
   addEventListener("beforeunload", () => {
     if (isLeader) set(leaderRef, null);
   });
@@ -1983,6 +2051,10 @@
     if (gen !== esGen) return;
     if (r.ok) {
       setFollowStatus("escuchando (login " + fctx.modLogin + ")", "live");
+      // la primera vez que se conectan los follows se importan los seguidores que ya tenía el canal
+      if (metaLoaded && !(followsMeta && followsMeta.importedAt)) {
+        importFollowers().then((res) => addHistory("info", `Seguidores importados: ${res.total} (si dan unfollow y follow otra vez, no suman)`, null)).catch(() => {});
+      }
     } else if (r.status === 403) {
       followStop();
       setFollowStatus(fctx.modLogin + " no es mod de " + TW_CHANNEL, "err");
@@ -1993,10 +2065,58 @@
     }
   }
 
+  /* ---------------- importar seguidores actuales ----------------
+     Marca a todos los que ya siguen el canal en /follows, sin sumar tiempo.
+     Así quien ya seguía y hace unfollow + follow no cuenta como nuevo. */
+  const followsMetaRef = ref(db, "followsMeta");
+  let followsMeta = null, metaLoaded = false, importing = false;
+  if (CAN_COUNT) onValue(followsMetaRef, (s) => { followsMeta = s.val(); metaLoaded = true; if (hooks.followsMeta) hooks.followsMeta(); }, () => {});
+  async function importFollowers(progress) {
+    if (importing) throw new Error("ya se está importando");
+    if (!cfg.clientId || !cfg.token) throw new Error("primero autoriza los follows");
+    importing = true;
+    try {
+      const vr = await fetch("https://id.twitch.tv/oauth2/validate", { headers: { Authorization: "OAuth " + cfg.token } });
+      if (!vr.ok) throw new Error("login vencido, autoriza de nuevo");
+      const headers = { "Client-Id": cfg.clientId, Authorization: "Bearer " + cfg.token };
+      const ud = await (await fetch("https://api.twitch.tv/helix/users?login=" + TW_CHANNEL, { headers })).json();
+      const bid = ud.data && ud.data[0] && ud.data[0].id;
+      if (!bid) throw new Error("no se encontró el canal");
+      const have = new Set();
+      (await get(ref(db, "follows"))).forEach((c) => { have.add(c.key); });
+      let cursor = "", total = 0, added = 0, pending = {}, pages = 0;
+      const flush = async () => { if (Object.keys(pending).length) { const p = pending; pending = {}; await update(ref(db), p); } };
+      do {
+        const r = await fetch("https://api.twitch.tv/helix/channels/followers?first=100&broadcaster_id=" + bid + (cursor ? "&after=" + encodeURIComponent(cursor) : ""), { headers });
+        if (r.status === 401) throw new Error("login vencido, autoriza de nuevo");
+        if (r.status === 403) throw new Error("la cuenta autorizada no es mod de " + TW_CHANNEL);
+        if (!r.ok) throw new Error("Twitch respondió " + r.status);
+        const d = await r.json();
+        for (const f of d.data || []) {
+          total++;
+          const k = safeKey(f.user_id);
+          if (!have.has(k)) { have.add(k); pending["follows/" + k] = now(); added++; }
+        }
+        if (Object.keys(pending).length >= 500) await flush();
+        if (progress) progress(total, num(d.total));
+        cursor = (d.pagination && d.pagination.cursor) || "";
+      } while (cursor && ++pages < 2000);
+      await flush();
+      await set(followsMetaRef, { importedAt: now(), total, added, by: whereLabel() });
+      return { total, added };
+    } finally { importing = false; }
+  }
+
   function onFollow(ev) {
-    if (!prices.followOn) return;
+    const name = ev.user_name || ev.user_login || "alguien";
+    // todo follow que llega queda en el historial, aunque no sume
+    if (!prices.followOn || !(num(prices.follow) > 0)) {
+      addHistory("skip", `Follow de ${name}`, null, "No sumó: los follows están apagados o en 0 en Precios");
+      return;
+    }
     // la llave es el user_id: cada persona suma una sola vez
-    countEvent("follows/" + safeKey(ev.user_id), num(prices.follow), `Follow de ${ev.user_name || ev.user_login}`, "", "follow");
+    countEvent("follows/" + safeKey(ev.user_id), num(prices.follow), `Follow de ${name}`, "", "follow", 0,
+      "No sumó: esta persona ya seguía el canal o ya había dado follow antes (cada quien suma una sola vez)");
   }
 
   /*PANEL-ONLY-START*/
@@ -2094,41 +2214,79 @@
     });
 
     /* ---------------- tiempo total ---------------- */
-    const toLocalInput = (ms) => {
-      const d = new Date(ms), p = (n) => String(n).padStart(2, "0");
-      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-    };
+    /* La fecha y hora del inicio se escriben y se muestran SIEMPRE en hora de Perú (UTC-5, sin
+       horario de verano), así el panel dice lo mismo en el celular, en la PC o en otro país. */
+    const PE_OFF = 5 * 3600 * 1000;
+    const p2 = (n) => String(n).padStart(2, "0");
+    const peParts = (ms) => { const d = new Date(ms - PE_OFF); return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes(), s: d.getUTCSeconds() }; };
+    const peLabel = (ms) => { const q = peParts(ms); return `${p2(q.d)}/${p2(q.mo)}/${q.y} ${p2(q.h)}:${p2(q.mi)}:${p2(q.s)}`; };
+    // "2026-12-20" + "18:30:05" (hora Perú) -> ms; null si está incompleto o no existe (ej. 31 de febrero)
+    function parsePe(dateStr, timeStr) {
+      const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || "");
+      const tm = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(timeStr || "");
+      if (!dm || !tm) return null;
+      const [y, mo, d] = [+dm[1], +dm[2], +dm[3]], [h, mi, s] = [+tm[1], +tm[2], +(tm[3] || 0)];
+      if (y < 2020 || y > 2100 || h > 23 || mi > 59 || s > 59) return null;
+      const ms = Date.UTC(y, mo - 1, d, h, mi, s) + PE_OFF;
+      const back = peParts(ms);
+      if (back.y !== y || back.mo !== mo || back.d !== d) return null;
+      return ms;
+    }
+    let upFormDirty = false;
+    ["upDate", "upTime"].forEach((id) => $(id).addEventListener("input", () => { upFormDirty = true; }));
+    function fillUpForm() {
+      if (upFormDirty) return;
+      if (uptime.start > 0) {
+        const q = peParts(uptime.start);
+        $("upDate").value = `${q.y}-${p2(q.mo)}-${p2(q.d)}`;
+        $("upTime").value = `${p2(q.h)}:${p2(q.mi)}:${p2(q.s)}`;
+      } else { $("upDate").value = ""; $("upTime").value = ""; }
+    }
+    const setVis = (id, on, onTx, offTx) => { const el = $(id); el.classList.toggle("on", on); el.textContent = on ? onTx : offTx; };
     hooks.uptime = () => {
       $("btnUpShow").classList.toggle("on", uptime.visible);
       $("btnUpShow").textContent = uptime.visible ? "OCULTAR DEL OVERLAY" : "MOSTRAR EN OVERLAY";
+      setVis("upVis", uptime.visible, "EN OBS", "OCULTO EN OBS");
       $("btnMainShow").classList.toggle("on", uptime.hideMain);
       $("btnMainShow").textContent = uptime.hideMain ? "MOSTRAR TIMER EN OVERLAY" : "OCULTAR TIMER DEL OVERLAY";
-      $("upStartLbl").textContent = uptime.start > 0
-        ? new Date(uptime.start).toLocaleString("es-MX", { timeZone: "America/Lima", day: "2-digit", month: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" }) + " (hora Perú)"
-        : "Sin definir";
-      if (document.activeElement !== $("upStartInput") && uptime.start > 0) $("upStartInput").value = toLocalInput(uptime.start);
+      $("upStartLbl").textContent = uptime.start > 0 ? peLabel(uptime.start) + " (hora Perú)" : "Sin definir: el tiempo total está en 0";
+      // si el dispositivo no está en hora de Perú, muestra la equivalencia en su hora
+      const localOff = new Date(uptime.start || Date.now()).getTimezoneOffset();
+      $("upLocalLbl").textContent = uptime.start > 0 && localOff !== 300
+        ? "En la hora de este dispositivo: " + new Date(uptime.start).toLocaleString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })
+        : "";
+      fillUpForm();
     };
     setInterval(() => { $("upClock").textContent = fmtUp(uptimeMs()); }, 250);
-    $("btnUpShow").addEventListener("click", () => update(uptimeRef, { visible: !uptime.visible }));
+    $("btnUpShow").addEventListener("click", () => update(uptimeRef, { visible: !uptime.visible }).catch(() => flash("upFlash", "No se pudo guardar.")));
     $("btnMainShow").addEventListener("click", () => update(uptimeRef, { hideMain: !uptime.hideMain }));
-    $("btnUpNow").addEventListener("click", async () => {
-      if (uptime.start > 0 && !confirm("¿Reiniciar el tiempo total desde ahora?")) return;
-      await update(uptimeRef, { start: now() });
-      addHistory("manual", "Inicio del directo marcado ahora", null);
+    async function saveUpStart(ms, histText, okMsg) {
+      try {
+        await update(uptimeRef, { start: ms });
+        upFormDirty = false; fillUpForm();
+        addHistory("manual", histText, null);
+        flash("upFlash", okMsg);
+      } catch (e) { flash("upFlash", "No se pudo guardar. Revisa tu conexión."); }
+    }
+    $("btnUpNow").addEventListener("click", () => {
+      if (uptime.start > 0 && !confirm(`El tiempo total va en ${fmtUp(uptimeMs())}.\n¿Empezarlo otra vez desde 00:00:00 ahora?`)) return;
+      const t = Math.floor(now() / 1000) * 1000;
+      saveUpStart(t, "Inicio del extensible marcado ahora (" + peLabel(t) + " hora Perú)", "Listo: el tiempo total empezó ahora.");
     });
-    $("btnUpReset").addEventListener("click", async () => {
-      if (!(uptime.start > 0)) return;
-      if (!confirm("¿Reiniciar el tiempo total a 00:00:00? Queda detenido hasta que le des a EMPEZÓ AHORA o guardes un inicio.")) return;
-      await update(uptimeRef, { start: 0 });
-      addHistory("manual", "Tiempo total reiniciado a 0", null);
+    $("btnUpReset").addEventListener("click", () => {
+      if (!(uptime.start > 0)) { flash("upFlash", "Ya está en 0."); return; }
+      if (!confirm(`El tiempo total va en ${fmtUp(uptimeMs())}.\n¿Reiniciarlo a 00:00:00? Queda detenido hasta que le des a EMPEZÓ AHORA o guardes un inicio.`)) return;
+      saveUpStart(0, "Tiempo total reiniciado a 0", "Tiempo total en 0.");
     });
-    $("btnUpSave").addEventListener("click", async () => {
-      const v = $("upStartInput").value;
-      if (!v) return;
-      const ms = new Date(v).getTime();
-      if (!isFinite(ms)) return;
-      await update(uptimeRef, { start: ms });
-      addHistory("manual", "Inicio del directo cambiado", null);
+    $("btnUpSave").addEventListener("click", () => {
+      const dv = $("upDate").value, tv = $("upTime").value;
+      if (!dv || !tv) { flash("upFlash", "Pon la fecha y la hora de inicio."); $(dv ? "upTime" : "upDate").focus(); return; }
+      const ms = parsePe(dv, tv);
+      if (ms == null) { flash("upFlash", "Esa fecha u hora no es válida. Revísala."); return; }
+      if (ms > now() + 60000) { flash("upFlash", "Esa hora todavía no llega. El inicio tiene que ser una hora que ya pasó."); return; }
+      if (now() - ms > 60 * 24 * 3600 * 1000) { flash("upFlash", "Esa fecha es de hace más de 60 días. Revisa el día, el mes y el año."); return; }
+      if (!confirm(`Inicio: ${peLabel(ms)} (hora Perú).\nEl tiempo total quedará en ${fmtUp(now() - ms)}.\n¿Guardar?`)) return;
+      saveUpStart(ms, "Inicio del extensible cambiado a " + peLabel(ms) + " (hora Perú)", "Inicio guardado.");
     });
 
     /* ---------------- link para OBS ---------------- */
@@ -2436,6 +2594,8 @@
       $("boostClock").textContent = fmtBoost(rem);
       $("boostStatus").classList.toggle("live", live);
       $("boostText").textContent = live ? "ACTIVO · cuenta " + fLabel(boost.factor) : rem > 0 ? "EN PAUSA · no multiplica" : "INACTIVO";
+      // en OBS solo sale si está marcado para mostrarse y le queda tiempo
+      setVis("boostVis", boost.visible && rem > 0, "EN OBS", boost.visible ? "OCULTO · sin tiempo" : "OCULTO EN OBS");
     }, 250);
     document.querySelectorAll("[data-bcat]").forEach((c) => {
       c.addEventListener("change", () => { update(boostRef, { ["cats/" + c.dataset.bcat]: c.checked }); updateQuickLabels(); });
@@ -2460,7 +2620,8 @@
         if (rem <= 0) rem = Math.round(Math.max(0, num($("boostMin").value)) * 60000);  // sin tiempo puesto: usa la casilla
         if (rem <= 0) return cur;
         started = true; mins = Math.round(rem / 60000 * 10) / 10;
-        return { ...cur, isRunning: true, endTime: now() + rem, remainingMs: rem, visible: true };
+        // respeta "Mostrar en OBS": PLAY ya no lo muestra solo
+        return { ...cur, isRunning: true, endTime: now() + rem, remainingMs: rem };
       });
       if (started) {
         const on = Object.keys(boost.cats).filter((k) => boost.cats[k]);
@@ -2526,6 +2687,12 @@
       const ms = ((h * 3600) + (m * 60) + s) * 1000;
       const before = currentRemaining();
       const rem = Math.max(0, ms);
+      // confirmación: un dedazo aquí (1:00:00 en vez de 10:00:00) borraría horas del extensible
+      const diff = rem - before;
+      const msg = `¿Cambiar el timer de ${fmt(before)} a ${fmt(rem)}?\n` +
+        (diff >= 0 ? `Eso SUMA ${fmtDur(diff / 1000)}.` : `Eso QUITA ${fmtDur(-diff / 1000)}.`) +
+        (rem === 0 ? "\n\nOJO: lo dejas en 00:00:00." : "");
+      if (!confirm(msg)) return;
       await runTransaction(timerRef, (cur) => {
         cur = cur || {};
         const ended = rem > 0 ? false : !!cur.ended;   // poner tiempo > 0 reactiva el timer
@@ -2566,9 +2733,10 @@
       $("histNewer").disabled = histPage === 0;
       $("histOlder").disabled = !more;
       histEl.innerHTML = rows.map((h) => {
-        const kind = ({ manual: "manual", skip: "skip", end: "skip", "auto-x2": "x2", "manual-x2": "x2", x2: "x2", nometa: "nometa" })[h.kind] || "auto";
+        const kind = ({ manual: "manual", skip: "skip", end: "skip", "auto-x2": "x2", "manual-x2": "x2", x2: "x2", nometa: "nometa", info: "info" })[h.kind] || "auto";
         let d = "";
-        if (h.kind === "skip") d = "no sumó";
+        if (h.kind === "info") d = "INFO";
+        else if (h.kind === "skip") d = "no sumó";
         else if (h.kind === "end") d = "FIN";
         else if (h.kind === "nometa") d = "SIN META";
         else if (h.kind === "x2") d = "MULT";
@@ -2604,7 +2772,9 @@
       if (!list.length) { el.innerHTML = `<div class="status err"><span class="dot"></span>Nadie conectado</div>`; return; }
       el.innerHTML = list.map((p) => {
         const me = p.id === INSTANCE ? " (este)" : "";
-        return `<div class="status ${p.irc ? "live" : "err"}"><span class="dot"></span>${esc(p.where)}${me} · ${p.irc ? "chat conectado" : "chat desconectado"}</div>`;
+        const chat = p.irc ? "chat conectado" : p.listen === false ? "no escucha el chat (a propósito)" : "chat desconectado";
+        const dev = p.mobile ? " · celular" : "";
+        return `<div class="status ${p.irc ? "live" : p.listen === false ? "" : "err"}"><span class="dot"></span>${esc(p.where)}${me}${dev} · ${chat}</div>`;
       }).join("");
     });
 
@@ -2636,6 +2806,38 @@
     });
     $("btnFolOff").addEventListener("click", () => {
       if (confirm("¿Quitar el login de Twitch? Los follows dejarán de contarse.")) update(configRef, { token: null });
+    });
+    hooks.followsMeta = () => {
+      $("importInfo").textContent = followsMeta && followsMeta.importedAt
+        ? `Última vez: ${peLabel(followsMeta.importedAt)} (hora Perú) · ${followsMeta.total} seguidores`
+        : "Todavía no se importan.";
+    };
+    hooks.followsMeta();
+    $("btnImportFol").addEventListener("click", async () => {
+      const btn = $("btnImportFol");
+      btn.disabled = true;
+      try {
+        const res = await importFollowers((n, tot) => { $("importInfo").textContent = `Importando... ${n}${tot ? " de " + tot : ""}`; });
+        addHistory("info", `Seguidores importados: ${res.total} (${res.added} nuevos en la lista)`, null);
+        hooks.followsMeta();
+      } catch (e) {
+        $("importInfo").textContent = "No se pudo: " + e.message;
+      }
+      btn.disabled = false;
+    });
+
+    /* ---------------- este panel escucha el chat o no ---------------- */
+    $("listenChip").classList.toggle("on", LISTENS);
+    $("listenChip").classList.toggle("off", !LISTENS);
+    $("listenTx").textContent = LISTENS ? "escucha el chat (respaldo)" : "no escucha el chat" + (IS_MOBILE ? " (celular)" : "");
+    $("listenChip").addEventListener("click", () => {
+      const next = !LISTENS;
+      const msg = next
+        ? "¿Que este panel también escuche el chat? Sirve de respaldo si OBS se cae. En celular no conviene: al bloquearse se duerme."
+        : "¿Que este panel deje de escuchar el chat? Igual puedes hacer todo a mano; solo deja de ser respaldo automático.";
+      if (!confirm(msg + "\n\nLa página se recarga.")) return;
+      lsSet("bs_listen", next ? "1" : "0");
+      location.reload();
     });
 
     let fStatus = null, fLeader = null;
