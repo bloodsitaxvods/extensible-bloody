@@ -103,7 +103,14 @@
     "follows": {
       ".read": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
       ".write": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
-      "$id": { ".validate": "newData.isNumber()" }
+      "$id": {
+        ".validate": "newData.isNumber() || newData.hasChildren(['t', 's'])",
+        "t": { ".validate": "newData.isNumber()" },
+        "fa": { ".validate": "newData.isNumber()" },
+        "s": { ".validate": "newData.isString() && newData.val().length <= 10" },
+        "was": { ".validate": "newData.isString() && newData.val().length <= 10" },
+        "$other": { ".validate": false }
+      }
     },
     "followsMeta": {
       ".read": "(auth != null && root.child('admins').child(auth.uid).val() === true) || (auth != null && root.child('counters').child(auth.uid).val() === true)",
