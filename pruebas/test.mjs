@@ -132,7 +132,7 @@ async function openPage(ctx, url, name, testAuth) {
   page.on("framenavigated", (f) => fb.frameGone(f));
   page.on("framedetached", (f) => fb.frameGone(f));
   page.on("close", () => fb.pageGone(page));
-  await page.addInitScript((a) => { window.__TESTAUTH = a; window.__TEST = { followCheckMs: 1500, followGraceMs: 1200 }; }, testAuth);
+  await page.addInitScript((a) => { window.__TESTAUTH = a; window.__TEST = { followCheckMs: 1500, followGraceMs: 1200, bitsRetryMs: 1500, rulesCheckMs: 1500 }; }, testAuth);
   await page.goto(url);
   return page;
 }
@@ -218,6 +218,39 @@ try {
   await sleep(1500);
   const dt3 = db("timer/endTime") - t2;
   ok(Math.abs(dt3 - 1500000) < 2500, "timer +25 min (5 x 5 min)", dt3);
+
+  console.log("\n6b) Reglas viejas sin 'bits' (lo que pasó en el stream)");
+  ok(await pc.evaluate(() => document.getElementById("rulesWarn").hidden), "con las reglas nuevas no sale el aviso rojo");
+  const goodRules = fb.rules;
+  const oldRules = structuredClone(goodRules); delete oldRules.bits;
+  fb.rules = oldRules;
+  const denialsBefore = fb.denials.length;
+  ok(await until(() => pc.evaluate(() => !document.getElementById("rulesWarn").hidden && /total de bits/.test(document.getElementById("rulesWarn").textContent)), 6000), "el panel avisa en rojo: reglas viejas, no se puede guardar el total de bits");
+  const t2b = db("timer/endTime"), b2b = db("bits/total") || 0, sent = Date.now();
+  cheer("ConReglasViejas", 100);
+  ok(await until(() => hist().some((h) => /100 bits de ConReglasViejas/.test(h.text) && h.kind === "auto")), "el tiempo de los bits entra igual");
+  ok(Date.now() - sent < 5000, "y al momento (antes se trababa ~45 s)", Date.now() - sent);
+  ok(Math.abs(db("timer/endTime") - t2b - 300000) < 1500, "+5 min");
+  ok(await until(() => hist().some((h) => /bits pendientes de entrar/.test(h.text) && /reglas de Firebase/.test(h.note || ""))), "historial: bits pendientes por las reglas (se suman solos)");
+  ok((db("bits/total") || 0) === b2b, "el total de bits todavía no cambia");
+  cheer("Otro", 50);
+  await sleep(2500);
+  // cada copia que reclamó cheers avisa una sola vez (aquí OBS y la PC se repartieron los dos)
+  ok(hist().filter((h) => /bits pendientes de entrar/.test(h.text)).length <= 2, "un aviso por copia, no uno por cheer");
+  fb.rules = goodRules;                                     // publican las reglas nuevas
+  fb.denials.splice(denialsBefore);                         // esos rechazos fueron a propósito
+  ok(await until(() => (db("bits/total") || 0) === b2b + 150, 8000), "al publicar las reglas, los 150 bits pendientes entran solos", db("bits/total"));
+  const recovered = () => hist().filter((h) => /Se sumaron \d+ bits que habían quedado pendientes/.test(h.text)).reduce((a, h) => a + Number(h.text.match(/\d+/)[0]), 0);
+  ok(await until(() => recovered() === 150), "y queda anotado en el historial (150 en total)", recovered());
+  ok(await until(() => pc.evaluate(() => document.getElementById("rulesWarn").hidden), 6000), "el aviso rojo desaparece");
+
+  console.log("\n6c) Todo queda en el historial");
+  sendIrc(tagStr({ "display-name": "Chiquito", id: "raid-low-1", login: "chiquito", "msg-id": "raid", "msg-param-displayName": "Chiquito", "msg-param-viewerCount": 0, "room-id": "1", "tmi-sent-ts": ts(), "user-id": "r1" }) + " :tmi.twitch.tv USERNOTICE #bloodsitax");
+  ok(await until(() => hist().some((h) => /Raid de Chiquito con 0 viewers/.test(h.text) && h.kind === "skip" && /menos del mínimo/.test(h.note))), "raid chico que no suma: queda anotado con el motivo");
+  await sleep(1500);
+  ok(hist().filter((h) => /Raid de Chiquito/.test(h.text)).length === 1, "una sola vez aunque escuchen varias copias");
+  sendIrc(tagStr({ "display-name": "Grande", id: "raid-ok-1", login: "grande", "msg-id": "raid", "msg-param-displayName": "Grande", "msg-param-viewerCount": 25, "room-id": "1", "tmi-sent-ts": ts(), "user-id": "r2" }) + " :tmi.twitch.tv USERNOTICE #bloodsitax");
+  ok(await until(() => hist().some((h) => /Raid de Grande con 25 viewers/.test(h.text) && h.kind === "auto")), "raid normal suma");
 
   console.log("\n7) Chat compartido de otro canal: no cuenta");
   const c7 = db("meta/tally/count");
