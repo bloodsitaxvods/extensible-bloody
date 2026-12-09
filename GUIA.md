@@ -183,9 +183,14 @@ Si también te llegó un aviso de **clave de API expuesta en GitHub**: en una ap
 
 En el panel del timer > **Conexión Twitch**: Client ID de tu app de dev.twitch.tv y **AUTORIZAR** con tu cuenta de mod. En la app de Twitch, la URL de redirección tiene que ser exactamente la del panel nuevo.
 
-- La **primera vez** que se conectan los follows se importan solos los seguidores que ya tenía el canal. Así, quien ya seguía y da unfollow + follow **no suma**.
-- **IMPORTAR SEGUIDORES ACTUALES** lo repite cuando quieras (no suma tiempo ni borra nada).
-- Todo follow que llega queda en el historial: en verde si sumó, en naranja "no sumó" si esa persona ya seguía o ya había dado follow, o si los follows están apagados.
+- La **primera vez** que se conectan los follows se importan solos los seguidores que ya tenía el canal, y ese momento queda como el inicio del extensible para follows. Quien ya seguía y da unfollow + follow **no suma**.
+- **Cada persona suma una sola vez** en todo el extensible: al contarla queda en la lista, así que si da unfollow y follow otra vez tampoco suma.
+- **IMPORTAR SEGUIDORES ACTUALES** lo repite cuando quieras: agrega a los que faltaban de antes, pero **no toca** a quien siguió durante el extensible (esos los cuenta el aviso o la revisión). No suma tiempo ni borra nada.
+- **Revisión cada minuto**: la copia que escucha follows mira los seguidores más nuevos en Twitch. Si alguien siguió y Twitch no mandó el aviso (o se perdió), lo suma y lo marca "Recuperado" en el historial.
+- Si el aviso llega tarde, o Twitch lo manda dos veces, no suma doble.
+- Escucha los follows el overlay de OBS; si no está, un panel de PC que escuche el chat.
+- En el historial: verde si sumó, verde con "Recuperado" si lo encontró la revisión, naranja "no sumó" con el motivo (ya seguía antes del extensible, ya había dado follow en el extensible, o follows apagados).
+- Funciona con listas viejas (como la exportada de Gray): quien esté en ellas cuenta como "ya seguía".
 
 ## Cuando cambies `database.rules.json`
 

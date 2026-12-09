@@ -1459,12 +1459,15 @@
   const bitsRef = ref(db, "bits");          // { total }  bits acumulados (para el contenedor de bits)
   const timeQueue = [];
   let timeBusy = false;
-  // dupNote: si se pasa y el evento ya estaba contado, queda anotado como "no sumó" (follows)
-  async function countEvent(lockPath, seconds, text, note, cat, bits = 0, dupNote = "") {
+  async function countEvent(lockPath, seconds, text, note, cat, bits = 0) {
     seconds = Math.max(0, num(seconds));
     bits = Math.max(0, Math.floor(num(bits)));
     if (seconds <= 0 && bits <= 0) return;
-    if (!(await claim(lockPath))) { if (dupNote) addHistory("skip", text, null, dupNote); return; }
+    if (!(await claim(lockPath))) return;
+    enqueueTime(seconds, text, note, cat, bits);
+  }
+  // pone el tiempo en la fila (ya reclamado el evento); el multiplicador se aplica aquí
+  function enqueueTime(seconds, text, note, cat, bits = 0) {
     const m = mult(cat);
     if (m > 1 && seconds > 0) text += " · " + fLabel(m);
     timeQueue.push({ ms: Math.round(seconds * m * 1000), text, note, x2: m > 1, bits });
@@ -1933,7 +1936,9 @@
       }
       const res = await runTransaction(leaderRef, (cur) => {
         const t = now();
-        if (!cur || cur.id === INSTANCE || t - num(cur.ts) > 15000) return { id: INSTANCE, ts: t, where: whereLabel() };
+        // el overlay de OBS tiene prioridad: le quita el puesto a un panel (un panel en una pestaña
+        // de fondo o un celular se duerme, y mientras tanto los avisos de follow se pierden)
+        if (!cur || cur.id === INSTANCE || t - num(cur.ts) > 15000 || (DISPLAY && !cur.obs)) return { id: INSTANCE, ts: t, where: whereLabel(), obs: DISPLAY };
         return; // otro es líder: abortar
       });
       const v = res.snapshot.val();
@@ -2055,6 +2060,12 @@
       if (metaLoaded && !(followsMeta && followsMeta.importedAt)) {
         importFollowers().then((res) => addHistory("info", `Seguidores importados: ${res.total} (si dan unfollow y follow otra vez, no suman)`, null)).catch(() => {});
       }
+      setTimeout(reconcileFollows, 5000);
+    } else if (r.status === 429) {
+      // Twitch permite pocas conexiones de follows a la vez por cuenta: espera a que se liberen
+      followStop();
+      setFollowStatus("Twitch tiene demasiadas conexiones de follows abiertas; reintentando en 1 min", "err");
+      esRetry = setTimeout(followConnect, 60000);
     } else if (r.status === 403) {
       followStop();
       setFollowStatus(fctx.modLogin + " no es mod de " + TW_CHANNEL, "err");
@@ -2065,59 +2076,148 @@
     }
   }
 
-  /* ---------------- importar seguidores actuales ----------------
-     Marca a todos los que ya siguen el canal en /follows, sin sumar tiempo.
-     Así quien ya seguía y hace unfollow + follow no cuenta como nuevo. */
-  const followsMetaRef = ref(db, "followsMeta");
+  /* ================================================================
+     FOLLOWS: cada persona suma UNA vez en todo el extensible.
+     /follows/{userId} = { t: cuándo se anotó, fa: cuándo dio ESE follow (de Twitch), s: origen }
+       s = "imp" importado (ya seguía antes del extensible; no sumó)
+           "ev"  contado por el aviso de Twitch (EventSub)
+           "rev" contado por la revisión (Twitch no avisó o el aviso se perdió)
+       Un número suelto (versiones anteriores) = ya estaba en la lista.
+     Por qué guardar "fa": la lista de seguidores de Twitch se actualiza al instante, pero el aviso
+     del follow puede llegar unos segundos después. Si la importación anota a alguien que ACABA de
+     seguir, cuando llega su aviso con el mismo "fa" se reconoce que es el mismo follow y sí suma.
+     Si da unfollow y follow otra vez, el "fa" es distinto y no suma.
+  ================================================================ */
+  const followsMetaRef = ref(db, "followsMeta");     // { importedAt, since, total, added, by }
   let followsMeta = null, metaLoaded = false, importing = false;
   if (CAN_COUNT) onValue(followsMetaRef, (s) => { followsMeta = s.val(); metaLoaded = true; if (hooks.followsMeta) hooks.followsMeta(); }, () => {});
+  const SAME_FOLLOW_MS = 1500;                         // mismo follow si el "fa" coincide (la lista de Twitch da segundos y el aviso milésimas)
+  const T = window.__TEST || {};                       // solo para pruebas automáticas
+  const FOLLOW_CHECK_MS = T.followCheckMs || 60000;    // cada cuánto se revisa la lista de Twitch
+  const FOLLOW_GRACE_MS = T.followGraceMs || 30000;    // tiempo que se le da al aviso antes de "recuperarlo"
+  const faMs = (s) => { const t = Date.parse(s || ""); return isFinite(t) ? t : 0; };
+  const recOf = (v) => v == null ? null : (typeof v === "object" ? v : { t: num(v), s: "old" });
+  // desde cuándo cuenta el extensible para follows (la primera importación)
+  const followSince = () => num(followsMeta && (followsMeta.since || followsMeta.importedAt));
+
+  async function twitchHelix(pathQs) {
+    const r = await fetch("https://api.twitch.tv/helix/" + pathQs, { headers: { "Client-Id": cfg.clientId, Authorization: "Bearer " + cfg.token } });
+    if (r.status === 401) throw new Error("login vencido, autoriza de nuevo");
+    if (r.status === 403) throw new Error("la cuenta autorizada no es mod de " + TW_CHANNEL);
+    if (!r.ok) throw new Error("Twitch respondió " + r.status);
+    return r.json();
+  }
+  async function broadcasterId() {
+    if (fctx && fctx.broadcasterId) return fctx.broadcasterId;
+    const ud = await twitchHelix("users?login=" + TW_CHANNEL);
+    const bid = ud.data && ud.data[0] && ud.data[0].id;
+    if (!bid) throw new Error("no se encontró el canal");
+    return bid;
+  }
+
+  /* Importar: anota a los que ya siguen el canal (sin sumar). Los que siguieron DESPUÉS del inicio
+     del extensible no se tocan: esos los cuenta el aviso o la revisión. */
   async function importFollowers(progress) {
     if (importing) throw new Error("ya se está importando");
     if (!cfg.clientId || !cfg.token) throw new Error("primero autoriza los follows");
     importing = true;
     try {
-      const vr = await fetch("https://id.twitch.tv/oauth2/validate", { headers: { Authorization: "OAuth " + cfg.token } });
-      if (!vr.ok) throw new Error("login vencido, autoriza de nuevo");
-      const headers = { "Client-Id": cfg.clientId, Authorization: "Bearer " + cfg.token };
-      const ud = await (await fetch("https://api.twitch.tv/helix/users?login=" + TW_CHANNEL, { headers })).json();
-      const bid = ud.data && ud.data[0] && ud.data[0].id;
-      if (!bid) throw new Error("no se encontró el canal");
+      const bid = await broadcasterId();
+      const since = followSince() || now();             // la primera importación marca el inicio
       const have = new Set();
       (await get(ref(db, "follows"))).forEach((c) => { have.add(c.key); });
       let cursor = "", total = 0, added = 0, pending = {}, pages = 0;
       const flush = async () => { if (Object.keys(pending).length) { const p = pending; pending = {}; await update(ref(db), p); } };
       do {
-        const r = await fetch("https://api.twitch.tv/helix/channels/followers?first=100&broadcaster_id=" + bid + (cursor ? "&after=" + encodeURIComponent(cursor) : ""), { headers });
-        if (r.status === 401) throw new Error("login vencido, autoriza de nuevo");
-        if (r.status === 403) throw new Error("la cuenta autorizada no es mod de " + TW_CHANNEL);
-        if (!r.ok) throw new Error("Twitch respondió " + r.status);
-        const d = await r.json();
+        const d = await twitchHelix("channels/followers?first=100&broadcaster_id=" + bid + (cursor ? "&after=" + encodeURIComponent(cursor) : ""));
         for (const f of d.data || []) {
           total++;
-          const k = safeKey(f.user_id);
-          if (!have.has(k)) { have.add(k); pending["follows/" + k] = now(); added++; }
+          const k = safeKey(f.user_id), fa = faMs(f.followed_at);
+          if (have.has(k)) continue;
+          if (followSince() && fa >= followSince()) continue;   // siguió durante el extensible: no se marca
+          have.add(k); added++;
+          pending["follows/" + k] = { t: now(), fa, s: "imp" };
         }
         if (Object.keys(pending).length >= 500) await flush();
         if (progress) progress(total, num(d.total));
         cursor = (d.pagination && d.pagination.cursor) || "";
       } while (cursor && ++pages < 2000);
       await flush();
-      await set(followsMetaRef, { importedAt: now(), total, added, by: whereLabel() });
+      await set(followsMetaRef, { importedAt: now(), since, total, added, by: whereLabel().slice(0, 80) });
       return { total, added };
     } finally { importing = false; }
   }
 
-  function onFollow(ev) {
-    const name = ev.user_name || ev.user_login || "alguien";
-    // todo follow que llega queda en el historial, aunque no sume
+  // Reclama el follow en /follows/{userId}. Devuelve { ok } o { ok: false, why }.
+  async function claimFollow(userId, fa, src) {
+    let why = "";
+    try {
+      const res = await runTransaction(ref(db, "follows/" + safeKey(userId)), (cur) => {
+        why = "";
+        const r = recOf(cur);
+        const mine = { t: now(), fa: fa || 0, s: src };
+        if (!r) return mine;
+        const same = fa > 0 && num(r.fa) > 0 && Math.abs(num(r.fa) - fa) <= SAME_FOLLOW_MS;
+        if (r.s === "imp" && same) return { ...mine, was: "imp" };   // la importación se le adelantó al aviso
+        why = same ? "dup" : (r.s === "imp" || r.s === "old") ? "seguia" : "refollow";
+        return;
+      });
+      return res.committed ? { ok: true } : { ok: false, why };
+    } catch (e) { return { ok: false, why: "error" }; }
+  }
+
+  async function countFollow(userId, name, fa, src) {
+    const text = `Follow de ${name}`;
     if (!prices.followOn || !(num(prices.follow) > 0)) {
-      addHistory("skip", `Follow de ${name}`, null, "No sumó: los follows están apagados o en 0 en Precios");
+      if (src === "ev") addHistory("skip", text, null, "No sumó: los follows están apagados o en 0 en Precios");
       return;
     }
-    // la llave es el user_id: cada persona suma una sola vez
-    countEvent("follows/" + safeKey(ev.user_id), num(prices.follow), `Follow de ${name}`, "", "follow", 0,
-      "No sumó: esta persona ya seguía el canal o ya había dado follow antes (cada quien suma una sola vez)");
+    const c = await claimFollow(userId, fa, src);
+    if (!c.ok) {
+      if (c.why === "dup") return;        // el mismo follow ya se contó (aviso repetido o ya lo recuperó la revisión)
+      const note = c.why === "error" ? "NO SE CONTÓ: Firebase no respondió. Súmalo a mano con el botón Follow."
+        : c.why === "seguia" ? "No sumó: ya seguía el canal antes del extensible (dio unfollow y follow otra vez)"
+        : "No sumó: ya había dado follow antes en este extensible (cada quien suma una sola vez)";
+      addHistory("skip", text, null, note);
+      return;
+    }
+    enqueueTime(num(prices.follow), text, src === "rev" ? "Recuperado: Twitch no avisó este follow; lo encontró la revisión de la lista." : "", "follow");
   }
+
+  function onFollow(ev) {
+    countFollow(ev.user_id, ev.user_name || ev.user_login || "alguien", faMs(ev.followed_at), "ev");
+  }
+
+  /* Revisión: cada minuto la copia que escucha follows mira los seguidores más nuevos en Twitch.
+     Si alguien siguió durante el extensible y no está en la lista (Twitch no mandó el aviso, o se
+     perdió mientras otra copia tomaba el relevo), lo cuenta. Le da 30 s al aviso para llegar antes. */
+  let reconciling = false, lastReconcile = 0;
+  async function reconcileFollows() {
+    if (!isLeader || reconciling || !cfg.token || !followSince() || !offsetLoaded) return;
+    reconciling = true;
+    const started = now();
+    try {
+      const bid = await broadcasterId();
+      const from = Math.max(followSince(), (lastReconcile || followSince()) - 10 * 60000);
+      let cursor = "", pages = 0, done = false;
+      do {
+        const d = await twitchHelix("channels/followers?first=100&broadcaster_id=" + bid + (cursor ? "&after=" + encodeURIComponent(cursor) : ""));
+        for (const f of d.data || []) {
+          const fa = faMs(f.followed_at);
+          if (!fa || fa < from) { done = true; break; }         // vienen del más nuevo al más viejo
+          if (started - fa < FOLLOW_GRACE_MS) continue;          // muy reciente: que llegue su aviso
+          const known = (await get(ref(db, "follows/" + safeKey(f.user_id)))).val();
+          if (known != null) continue;
+          await countFollow(f.user_id, f.user_name || f.user_login || "alguien", fa, "rev");
+        }
+        cursor = (d.pagination && d.pagination.cursor) || "";
+      } while (cursor && !done && ++pages < 10);
+      lastReconcile = started - FOLLOW_GRACE_MS;
+    } catch (e) {
+      setFollowStatus("no se pudo revisar la lista de seguidores (" + e.message + ")", "err");
+    } finally { reconciling = false; }
+  }
+  if (CAN_COUNT && LISTENS) setInterval(reconcileFollows, FOLLOW_CHECK_MS);
 
   /*PANEL-ONLY-START*/
   if (!DISPLAY) {
