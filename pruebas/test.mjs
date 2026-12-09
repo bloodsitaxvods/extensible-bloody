@@ -48,7 +48,10 @@ const mhist = () => Object.values(db("meta/history") || {});
 // ---------- Twitch simulado ----------
 const irc = new Set();       // sockets de chat abiertos (uno por copia que escucha)
 const eventsub = new Set();
-let followersApi = [{ user_id: "111" }, { user_id: "222" }];
+const iso = (ms) => new Date(ms).toISOString();
+// seguidores que Twitch devuelve (del más nuevo al más viejo). fa = cuándo siguió
+let followersApi = [];   // la API de Twitch da la hora del follow en segundos (sin milésimas); el aviso de EventSub, con milésimas
+const addFollower = (id, name, fa) => { followersApi = followersApi.filter((f) => f.user_id !== id); followersApi.push({ user_id: id, user_name: name, user_login: name.toLowerCase(), followed_at: iso(Math.floor(fa / 1000) * 1000) }); followersApi.sort((a, b) => Date.parse(b.followed_at) - Date.parse(a.followed_at)); };
 let ircId = 0;
 const ts = () => Date.now();
 function sendIrc(line) { for (const ws of irc) { try { ws.send(line + "\r\n"); } catch (e) {} } }
@@ -75,8 +78,8 @@ function cheer(user, bits) {
 function sharedChatSub() {
   sendIrc(tagStr({ "display-name": "OtroCanal", id: "shared-" + (++ircId), "msg-id": "sub", "msg-param-sub-plan": "1000", "room-id": "1", "source-room-id": "999", "tmi-sent-ts": ts(), "user-id": "zz" }) + " :tmi.twitch.tv USERNOTICE #bloodsitax");
 }
-function followEvent(uid, name) {
-  const msg = JSON.stringify({ metadata: { message_type: "notification", subscription_type: "channel.follow" }, payload: { event: { user_id: uid, user_login: name.toLowerCase(), user_name: name } } });
+function followEvent(uid, name, fa = Date.now()) {
+  const msg = JSON.stringify({ metadata: { message_type: "notification", subscription_type: "channel.follow" }, payload: { event: { user_id: uid, user_login: name.toLowerCase(), user_name: name, followed_at: iso(fa) } } });
   for (const ws of eventsub) { try { ws.send(msg); } catch (e) {} }
 }
 
@@ -129,7 +132,7 @@ async function openPage(ctx, url, name, testAuth) {
   page.on("framenavigated", (f) => fb.frameGone(f));
   page.on("framedetached", (f) => fb.frameGone(f));
   page.on("close", () => fb.pageGone(page));
-  await page.addInitScript((a) => { window.__TESTAUTH = a; }, testAuth);
+  await page.addInitScript((a) => { window.__TESTAUTH = a; window.__TEST = { followCheckMs: 1500, followGraceMs: 1200 }; }, testAuth);
   await page.goto(url);
   return page;
 }
@@ -295,31 +298,94 @@ try {
   ok(await until(() => obs.evaluate(() => getComputedStyle(document.getElementById("tmr0")).display === "none")), "OCULTAR lo quita de OBS");
 
   // ======================================================================
-  console.log("\n11) Follows: importar seguidores y no farmear unfollow/follow");
+  console.log("\n11) Follows: nuevos, ya existentes, repetidos, perdidos y la carrera con la importación");
+  const YEAR = 365 * 86400000;
+  addFollower("111", "Antigua", Date.now() - 2 * YEAR);
+  addFollower("222", "Vieja", Date.now() - YEAR);
+  const fJusto = Date.now() - 2000;
+  addFollower("666", "Justo", fJusto);          // siguió hace 2 s; su aviso todavía no llega
+  fb.adminWrite("follows/123", 1700000000000);              // lista vieja tipo Gray (solo un número)
+  const fhist = (name) => hist().filter((h) => h.text === "Follow de " + name);
+  const fdelta = () => hist().filter((h) => /^Follow de /.test(h.text) && h.delta > 0).reduce((a, h) => a + h.delta, 0);
   await pc.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
   await pc.fill("#clientId", "cid123"); await pc.press("#clientId", "Tab");
   ok(await until(() => db("config/clientId") === "cid123"), "client id guardado");
   fb.adminWrite("config/token", "tok123");     // como si volviera de autorizar en Twitch
-  ok(await until(() => db("followsMeta/importedAt")), "al conectar follows importa solos los seguidores actuales", db("followsMeta"));
-  ok(db("follows/111") && db("follows/222"), "seguidores 111 y 222 marcados como ya contados");
+  ok(await until(() => db("followsMeta/importedAt")), "al conectar follows importa solos los seguidores actuales");
+  ok(db("follows/111/s") === "imp" && db("follows/222/s") === "imp" && db("follows/666/s") === "imp", "111, 222 y 666 quedan como 'ya seguían' (importados)", [db("follows/111"), db("follows/666")]);
+  ok(Math.abs(db("followsMeta/since") - Date.now()) < 10000, "se guarda desde cuándo cuenta el extensible");
   ok(await until(() => eventsub.size > 0), "una copia escucha follows por EventSub");
-  const leader = db("followLeader");
-  ok(leader && leader.where, "hay líder de follows: " + (leader && leader.where));
-  const t5 = db("timer/endTime");
-  followEvent("111", "YaSeguia");
-  ok(await until(() => hist().some((h) => /Follow de YaSeguia/.test(h.text) && h.kind === "skip")), "quien ya seguía: queda en naranja 'no sumó'");
-  followEvent("333", "Nuevo");
-  ok(await until(() => hist().some((h) => /Follow de Nuevo/.test(h.text) && h.kind === "auto")), "follow nuevo suma");
-  await sleep(500);
-  ok(Math.abs(db("timer/endTime") - t5 - 15000) < 1500, "suma 15 s solo una vez", db("timer/endTime") - t5);
-  followEvent("333", "Nuevo");
-  ok(await until(() => hist().filter((h) => /Follow de Nuevo/.test(h.text) && h.kind === "skip").length === 1), "el mismo follow otra vez: no suma y queda anotado");
-  followersApi = [{ user_id: "111" }, { user_id: "222" }, { user_id: "444" }];
-  await pc.click("#btnImportFol");
-  ok(await until(() => db("follows/444")), "botón IMPORTAR: agrega los nuevos");
-  ok(await until(async () => (await pc.textContent("#importInfo")).includes("3 seguidores")), "muestra cuántos importó");
+  ok(await until(() => db("followLeader/where") === "Overlay OBS"), "escucha los follows el overlay de OBS", db("followLeader"));
 
-  // ======================================================================
+  console.log("   a) carrera: Justo siguió justo antes de importar y su aviso llega después");
+  followEvent("666", "Justo", fJusto);
+  ok(await until(() => fhist("Justo").some((h) => h.kind === "auto" && h.delta === 15000)), "SÍ suma (antes se perdía: 'ya seguía')", fhist("Justo"));
+  ok(db("follows/666/s") === "ev" && db("follows/666/was") === "imp", "queda marcado como contado");
+
+  console.log("   b) Twitch repite el mismo aviso");
+  followEvent("666", "Justo", fJusto);
+  await sleep(1500);
+  ok(fhist("Justo").length === 1, "no suma otra vez ni ensucia el historial", fhist("Justo").length);
+
+  console.log("   c) alguien que ya seguía da unfollow y follow otra vez");
+  addFollower("111", "Antigua", Date.now());
+  followEvent("111", "Antigua", Date.now());
+  ok(await until(() => fhist("Antigua").some((h) => h.kind === "skip" && /ya seguía el canal antes/.test(h.note))), "no suma: 'ya seguía el canal antes del extensible'");
+
+  console.log("   d) seguidor de la lista vieja exportada (formato Gray)");
+  followEvent("123", "DeLaListaVieja", Date.now());
+  ok(await until(() => fhist("DeLaListaVieja").some((h) => h.kind === "skip")), "no suma (estaba en la lista exportada)");
+
+  console.log("   e) follow nuevo y después unfollow + follow");
+  const fNuevo = Date.now();
+  addFollower("333", "Nuevo", fNuevo);
+  followEvent("333", "Nuevo", fNuevo);
+  ok(await until(() => fhist("Nuevo").some((h) => h.kind === "auto")), "el follow nuevo suma 15 s");
+  ok(db("follows/333/s") === "ev", "y queda en la lista (para que no se pueda abusar)");
+  await sleep(2000);
+  addFollower("333", "Nuevo", Date.now());
+  followEvent("333", "Nuevo", Date.now());
+  ok(await until(() => fhist("Nuevo").some((h) => h.kind === "skip" && /ya había dado follow antes en este extensible/.test(h.note))), "el segundo follow no suma");
+
+  console.log("   f) Twitch NO manda el aviso de un follow nuevo");
+  addFollower("777", "SinAviso", Date.now() - 500);
+  ok(await until(() => fhist("SinAviso").some((h) => h.kind === "auto" && /Recuperado/.test(h.note || "")), 9000), "la revisión lo encuentra y lo suma (Recuperado)", fhist("SinAviso"));
+  ok(db("follows/777/s") === "rev", "queda en la lista como recuperado");
+
+  console.log("   g) aviso normal: la revisión no lo cuenta doble");
+  const f888 = Date.now();
+  addFollower("888", "Normal", f888);
+  await sleep(400);
+  followEvent("888", "Normal", f888);
+  ok(await until(() => fhist("Normal").some((h) => h.kind === "auto")), "suma con su aviso");
+  await sleep(4000);
+  ok(fhist("Normal").length === 1, "la revisión no lo vuelve a sumar", fhist("Normal").length);
+
+  console.log("   h) aviso que llega tarde, después de que la revisión ya lo recuperó");
+  const f555 = Date.now() - 500;
+  addFollower("555", "Tardado", f555);
+  ok(await until(() => fhist("Tardado").some((h) => /Recuperado/.test(h.note || "")), 9000), "la revisión lo recupera");
+  followEvent("555", "Tardado", f555);
+  await sleep(1500);
+  ok(fhist("Tardado").length === 1, "cuando por fin llega el aviso, no suma otra vez");
+
+  console.log("   i) IMPORTAR a mitad del extensible con un follow cuyo aviso aún no llega");
+  const f999 = Date.now() - 200;
+  addFollower("999", "MitadStream", f999);
+  addFollower("444", "", Date.now() - 3 * YEAR);           // uno viejo que faltaba en la lista
+  await pc.click("#btnImportFol");
+  ok(await until(() => db("follows/444")), "IMPORTAR agrega a los viejos que faltaban");
+  ok(db("follows/999") == null || db("follows/999/s") !== "imp", "pero NO marca a quien siguió durante el extensible", db("follows/999"));
+  followEvent("999", "MitadStream", f999);
+  ok(await until(() => fhist("MitadStream").some((h) => h.kind === "auto")), "su aviso llega y sí suma");
+  await sleep(3500);
+  ok(fhist("MitadStream").length === 1, "una sola vez");
+
+  console.log("   j) total");
+  // suman: Justo, Nuevo, SinAviso, Normal, Tardado, MitadStream = 6 x 15 s
+  ok(fdelta() === 6 * 15000, "en total sumaron exactamente 6 follows (90 s)", fdelta() / 1000);
+  ok(await until(async () => (await pc.textContent("#importInfo")).includes("seguidores")), "el panel muestra la última importación");
+
   console.log("\n12) Botones manuales: sub manual suma tiempo y +1 meta");
   const t6 = db("timer/endTime"), c12 = db("meta/tally/count");
   await pc.click('[data-quick="t1"]');
