@@ -68,6 +68,7 @@ export class FakeFB {
     this.onDisc = new Map();      // page -> [paths]
     this.pushN = 0;
     this.denials = [];
+    this.writers = [];          // quién escribió cada ruta (para revisar prioridades)
   }
   // nodos de regla a lo largo de la ruta, con variables $
   ruleChain(parts) {
@@ -160,6 +161,8 @@ export class FakeFB {
       if (bad) { this.denials.push({ path: p, uid, why: "validate " + bad, val: getAt(nr, bad) }); return { denied: true, path: bad }; }
     }
     this.root = nr;
+    for (const [p] of writes) this.writers.push({ path: p, uid });
+    if (this.writers.length > 5000) this.writers.splice(0, 2500);
     this.broadcast();
     return { ok: true };
   }

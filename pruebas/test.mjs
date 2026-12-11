@@ -1,5 +1,5 @@
 // Pruebas de extensible-bloody: panel (PC), panel (celular), overlay OBS con clave, overlay sin clave,
-// overlay de la meta. Chat de Twitch, EventSub y API de Twitch simulados. Firebase falso con reglas reales.
+// todos abiertos a la vez. Chat de Twitch, EventSub y API de Twitch simulados. Firebase falso con reglas reales.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -43,7 +43,7 @@ async function until(fn, ms = 6000, step = 50) {
 }
 const db = (p) => getAt(fb.root, p);
 const hist = () => Object.values(db("history") || {});
-const mhist = () => Object.values(db("meta/history") || {});
+const subsN = () => db("meta/tally/count") || 0;   // subs acumuladas (registro interno)
 
 // ---------- Twitch simulado ----------
 const irc = new Set();       // sockets de chat abiertos (uno por copia que escucha)
@@ -145,7 +145,7 @@ async function loginPanel(page) {
 const results = {};
 try {
   // ======================================================================
-  console.log("\n1) Arranque: panel PC, panel celular, overlay OBS con clave, overlay sin clave, overlay meta");
+  console.log("\n1) Arranque: panel PC, panel celular, overlay OBS con clave, overlay sin clave");
   const ctxPC = await makeContext();
   const pc = await openPage(ctxPC, BASE, "panel PC", { google: ADMIN, counter: COUNTER });
   await loginPanel(pc);
@@ -164,9 +164,8 @@ try {
 
   const ctxView = await makeContext({ viewport: { width: 1920, height: 1080 } });
   const viewer = await openPage(ctxView, BASE + "?display", "overlay sin clave", {});
-  const ctxMeta = await makeContext({ viewport: { width: 640, height: 640 } });
-  const metaObs = await openPage(ctxMeta, BASE + "meta.html?display#k=" + COUNTER.password, "overlay meta", { counter: COUNTER });
-  ok(await until(() => Object.keys(db("meta/presence") || {}).length > 0), "overlay meta con clave: luz de presencia");
+  ok(await pc.evaluate(() => !document.getElementById("lightMeta") && !document.getElementById("metaBlock") && !document.getElementById("btnCopyMeta")), "el panel ya no tiene nada de la meta (bloque, luz, link)");
+  ok(await pc.evaluate(() => !!document.getElementById("subsBlock")), "tiene el cuadro de Subs acumuladas");
   ok(await until(() => pc.evaluate(() => document.getElementById("lightTimer").classList.contains("on"))), "panel: luz 'Overlay timer' en verde");
 
   // ======================================================================
@@ -189,23 +188,24 @@ try {
   console.log("\n3) Subs desde el chat (2 copias escuchando: no debe contar doble)");
   const t0 = db("timer/endTime");
   sub("Fan1");
-  ok(await until(() => db("meta/tally/count") === 1), "meta +1");
+  ok(await until(() => subsN() === 1), "subs acumuladas +1");
   await sleep(2500);
-  ok(db("meta/tally/count") === 1, "la meta sigue en 1 (la PC no la contó otra vez)");
+  ok(subsN() === 1, "sigue en 1 (la PC no la contó otra vez)");
   const dt1 = db("timer/endTime") - t0;
   ok(Math.abs(dt1 - 300000) < 1500, "el timer sumó 5 min una sola vez", dt1);
   ok(hist().filter((h) => /Sub T1 de Fan1/.test(h.text)).length === 1, "una sola línea en el historial");
-  ok(mhist().find((h) => /Fan1/.test(h.text))?.by === "Overlay OBS", "la contó el overlay de OBS (tiene prioridad)", mhist().map((h) => h.by));
+  ok(fb.writers.filter((w) => w.path === "meta/tally").slice(-1)[0]?.uid === COUNTER.uid, "la contó el overlay de OBS (tiene prioridad)", fb.writers.filter((w) => w.path === "meta/tally").slice(-3));
+  ok(await until(async () => (await pc.textContent("#subsBig")).trim() === "1"), "el panel muestra 1 en Subs acumuladas");
 
   console.log("\n4) Regalo de 5 subs (anuncio + 5 avisos)");
   const t1 = db("timer/endTime");
   massGift("Regalon", 5, "GID55");
-  ok(await until(() => db("meta/tally/count") === 6), "meta +5 (total 6)");
+  ok(await until(() => subsN() === 6), "subs +5 (total 6)");
   await sleep(2500);
-  ok(db("meta/tally/count") === 6, "no cuenta de más con los avisos sueltos");
+  ok(subsN() === 6, "no cuenta de más con los avisos sueltos");
   const dt2 = db("timer/endTime") - t1;
   ok(Math.abs(dt2 - 1500000) < 2500, "timer +25 min (5 x 5 min)", dt2);
-  ok(db("meta/fx/type") === "premium", "lanza el efecto premium en la meta");
+  ok(db("meta/fx") == null && db("meta/history") == null, "ya no escribe nada de la meta vieja (efectos, historial)");
 
   console.log("\n5) Sub regalado de 3 meses: deja nota");
   giftMonths("Generoso", 3);
@@ -257,7 +257,7 @@ try {
   sharedChatSub(); await sleep(2000);
   ok(db("meta/tally/count") === c7, "sub de otro canal ignorada");
 
-  console.log("\n8) Multiplicador x3: tiempo x3, meta +1. PLAY ya no lo muestra solo en OBS");
+  console.log("\n8) Multiplicador x3: tiempo x3, subs +1. PLAY ya no lo muestra solo en OBS");
   await pc.click('[data-factor="3"]');
   ok(await until(() => db("boost/factor") === 3), "factor x3 guardado");
   await pc.fill("#boostMin", "10"); await pc.click("#btnBoostPlay");
@@ -272,7 +272,7 @@ try {
   ok(await until(async () => (await pc.textContent("#boostVis")) === "EN OBS"), "indicador dice EN OBS");
   const t3 = db("timer/endTime"), c8 = db("meta/tally/count");
   sub("FanX3");
-  ok(await until(() => db("meta/tally/count") === c8 + 1), "meta +1 (sin multiplicador)");
+  ok(await until(() => db("meta/tally/count") === c8 + 1), "subs +1 (sin multiplicador)");
   await sleep(1500);
   const dt4 = db("timer/endTime") - t3;
   ok(Math.abs(dt4 - 900000) < 1500, "timer +15 min (5 x 3)", dt4);
@@ -280,7 +280,7 @@ try {
   ok(await until(() => obs.evaluate(() => getComputedStyle(document.getElementById("tmr2")).display === "none")), "ocultarlo lo quita de OBS");
   await pc.click("#btnBoostPause");
 
-  console.log("\n9) Candados viejos de la meta se limpian solos (nodo ligero)");
+  console.log("\n9) Candados viejos del registro de subs se limpian solos (nodo ligero)");
   const tal = db("meta/tally");
   const oldLocks = {}; for (let i = 0; i < 300; i++) oldLocks["eviejo" + i] = Date.now() - 40 * 60 * 1000;
   fb.adminWrite("meta/tally/locks", { ...tal.locks, ...oldLocks });
@@ -419,10 +419,10 @@ try {
   ok(fdelta() === 6 * 15000, "en total sumaron exactamente 6 follows (90 s)", fdelta() / 1000);
   ok(await until(async () => (await pc.textContent("#importInfo")).includes("seguidores")), "el panel muestra la última importación");
 
-  console.log("\n12) Botones manuales: sub manual suma tiempo y +1 meta");
+  console.log("\n12) Botones manuales: sub manual suma tiempo y +1 a subs acumuladas");
   const t6 = db("timer/endTime"), c12 = db("meta/tally/count");
   await pc.click('[data-quick="t1"]');
-  ok(await until(() => db("meta/tally/count") === c12 + 1), "meta +1");
+  ok(await until(() => db("meta/tally/count") === c12 + 1), "subs acumuladas +1");
   ok(await until(() => Math.abs(db("timer/endTime") - t6 - 300000) < 1500), "timer +5 min");
 
   // ======================================================================
@@ -431,8 +431,30 @@ try {
   await phone.click('[data-qadj="60"]');
   ok(await until(() => Math.abs(db("timer/endTime") - t7 - 60000) < 1500), "+1m desde el celular");
   const c13 = db("meta/tally/count");
-  await phone.evaluate(() => document.getElementById("btnMetaPlus").click());
-  ok(await until(() => db("meta/tally/count") === c13 + 1), "+1 a la meta desde el celular");
+  await phone.evaluate(() => document.getElementById("btnSubsAdd").click());
+  ok(await until(() => db("meta/tally/count") === c13 + 1), "+1 a subs acumuladas desde el celular");
+
+  console.log("\n13a) Cuadro de Subs acumuladas (solo el conteo, no el tiempo)");
+  const tSubs = db("timer"), c13a = subsN();
+  await pc.fill("#subsVal", "3"); await pc.click("#btnSubsAdd");
+  ok(await until(() => subsN() === c13a + 3), "+ SUMAR 3");
+  await pc.fill("#subsVal", "2"); await pc.click("#btnSubsSub");
+  ok(await until(() => subsN() === c13a + 1), "- QUITAR 2");
+  await pc.fill("#subsVal", "100"); await pc.click("#btnSubsSet");
+  ok(await until(() => subsN() === 100), "NÚMERO FIJO 100 (con confirmación)");
+  ok(dialogs.some((d) => /Poner las subs acumuladas en 100/.test(d.msg)), "pidió confirmación");
+  ok(await until(async () => (await pc.textContent("#subsBig")).trim() === "100"), "el panel muestra 100");
+  ok(await until(async () => (await phone.textContent("#subsBig")).trim() === "100"), "el celular también");
+  const tSubs2 = db("timer");
+  ok(tSubs2.isRunning === tSubs.isRunning && Math.abs((tSubs2.endTime || 0) - (tSubs.endTime || 0)) < 1500 && (tSubs.isRunning || tSubs2.remainingMs === tSubs.remainingMs), "el timer no se tocó");
+  ok(hist().some((h) => /Subs acumuladas fijadas en 100/.test(h.text)), "queda en el historial");
+  await pc.fill("#subsVal", ""); await pc.click("#btnSubsAdd");
+  ok(await until(() => subsN() === 101), "con la casilla vacía suma 1");
+  await pc.click("#btnSubsReset");
+  ok(await until(() => subsN() === 0), "Reiniciar a 0");
+  await pc.fill("#subsVal", "5"); await pc.click("#btnSubsSub");
+  await sleep(800);
+  ok(subsN() === 0, "no baja de 0");
 
   // ======================================================================
   console.log("\n13b) Números que caen (+5 min) en OBS");
@@ -511,7 +533,7 @@ try {
   await obs.evaluate(() => { window.__popStats.maxLive = 0; window.__popStats.merged = 0; });
   const tBefore = (await obs.textContent("#tmr .t-front")).trim();
   massGift("Ballena", 60, "GID60");
-  ok(await until(() => db("meta/tally/count") >= 60, 9000), "la meta cuenta las 60");
+  ok(await until(() => db("meta/tally/count") >= 60, 9000), "cuenta las 60 subs");
   await sleep(1200);
   const tDuring = (await obs.textContent("#tmr .t-front")).trim();
   ok(tDuring !== tBefore, "el timer sigue corriendo y actualizándose durante la avalancha", [tBefore, tDuring]);
@@ -558,7 +580,7 @@ try {
   const r6 = await pc.evaluate(() => window.__fb("set", "uptime/start", Date.now() + 86400000));
   ok(r6.denied, "inicio de tiempo total en el futuro rechazado");
   const r7 = await pc.evaluate(() => window.__fb("set", "meta/tally/count", "mil"));
-  ok(r7.denied, "conteo de la meta con texto rechazado");
+  ok(r7.denied, "conteo de subs con texto rechazado");
   // ninguna escritura normal de la app fue rechazada (solo las de esta sección)
   const appDenials = fb.denials.filter((d) => !["timer/remainingMs", "timer", "uptime/start", "prices/t1", "boost/factor", "meta/tally/count"].includes(d.path) && !/^(timer|uptime\/start|prices|boost\/factor|meta\/tally)/.test(d.path));
   ok(appDenials.length === 0, "ninguna escritura normal de la app fue rechazada por las reglas", appDenials);
@@ -581,7 +603,7 @@ try {
   ok(await until(async () => (await pc.textContent("#runText")).includes("TERMINADO")), "el panel dice TERMINADO");
   const c15 = db("meta/tally/count");
   sub("Tarde");
-  ok(await until(() => db("meta/tally/count") === c15 + 1), "una sub después del final: la meta sí la cuenta");
+  ok(await until(() => db("meta/tally/count") === c15 + 1), "una sub después del final: subs acumuladas sí la cuenta");
   ok(await until(() => hist().some((h) => /Tarde/.test(h.text) && h.kind === "skip")), "el tiempo no: queda en naranja 'no sumó'");
   ok(!Object.values(db("pops") || {}).some((p) => /Tarde/.test(p.lab || "")), "y no sale ningún número en pantalla");
   ok(db("timer/remainingMs") === 0 && db("timer/isRunning") === false, "el timer sigue en 0", db("timer"));
@@ -592,13 +614,14 @@ try {
   ok(await until(() => Object.values(db("presence") || {}).some((p) => p.mobile && p.listen === true && p.irc), 9000) || await (async () => { await phone.click("#btnLogin").catch(() => {}); return until(() => Object.values(db("presence") || {}).some((p) => p.mobile && p.listen === true && p.irc), 9000); })(), "al activarlo, el celular escucha el chat tras recargar");
   ok(dialogs.some((d) => /En celular no conviene/.test(d.msg)), "antes avisa que en celular no conviene");
 
-  console.log("\n16) Overlay de la meta y errores de consola");
-  ok(await until(async () => Number(await metaObs.evaluate(() => { const el = document.querySelector(".goal-amount, .text-bottom, .text-right"); return el ? (el.textContent.match(/\d+/) || [0])[0] : -1; })) === db("meta/tally/count"), 5000), "la meta en OBS muestra el conteo actual", db("meta/tally/count"));
+  console.log("\n16) Errores de consola");
   for (const [p, info] of pageInfo) if (!p.isClosed() || info.name === "overlay OBS") ok(info.errors.length === 0, `sin errores de consola: ${info.name}`, info.errors.slice(0, 5));
 
   // capturas para revisar a ojo
   await pc.evaluate(() => document.querySelector(".up-block").scrollIntoView());
   await pc.screenshot({ path: path.join(HERE, "shot-panel-uptime.png") });
+  await pc.evaluate(() => document.getElementById("subsBlock").scrollIntoView());
+  await pc.screenshot({ path: path.join(HERE, "shot-panel-subs.png") });
   await pc.evaluate(() => window.scrollTo(0, 0));
   await pc.screenshot({ path: path.join(HERE, "shot-panel-top.png") });
   await phone.evaluate(() => document.querySelector(".up-block").scrollIntoView());
@@ -607,7 +630,6 @@ try {
   fail++; fails.push("EXCEPCIÓN: " + e.message); console.log(e);
 } finally {
   console.log("RECHAZOS:", JSON.stringify(fb.denials));
-  console.log("TIMER FINAL:", JSON.stringify(db("timer")), "HIST:", JSON.stringify(hist().filter(h=>/Pausa|Play|Sobrescrito|FIN|termin|llegó/i.test(h.text)).map(h=>[h.kind,h.text,h.by])));
   console.log(`\n==== ${pass} OK, ${fail} fallas ====`);
   if (fails.length) console.log(fails.join("\n"));
   await browser.close(); server.close();
