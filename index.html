@@ -23,7 +23,7 @@
     --warn: #FFB36B;
     --x2: #C77DFF;
     --boost: #FF2E93;
-    --nometa: #5CC8FF;      /* el tiempo se sumó pero la meta no */
+    --nometa: #5CC8FF;      /* el tiempo se sumó pero el +1 de subs acumuladas no */
     --mono: "Consolas", "SFMono-Regular", "DejaVu Sans Mono", monospace;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -415,36 +415,10 @@
   .pager { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
   .pager span { flex: 1; text-align: center; font-size: 11px; color: var(--muted); letter-spacing: .04em; line-height: 1.4; }
   .pager button { padding: 7px 10px; font-size: 11px; }
-  /* meta de subs */
-  .meta-block { border-color: rgba(255,154,213,.45); }
-  .meta-now { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin: 4px 0 16px; }
-  .meta-big { font-size: 44px; font-weight: 800; color: #fff; text-shadow: 0 0 16px rgba(255,79,184,.55); line-height: 1; }
-  .meta-sub { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--accent-2); letter-spacing: .04em; }
-  .mdot { width: 12px; height: 12px; border-radius: 50%; background: #ff7a1a; box-shadow: 0 0 8px currentColor; flex: none; }
-  .meta-lbl { font-size: 12px; color: var(--muted); letter-spacing: .06em; align-self: center; }
-  .meta-list { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
-  .mrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); font-size: 13px; }
-  .mrow.now { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(255,79,184,.25); }
-  .mrow .mn { width: 22px; color: var(--muted); font-weight: 700; }
-  .mrow .mname { flex: 1; color: var(--text); }
-  .mrow select { flex: 1; min-width: 0; padding: 6px 8px; font-size: 13px; }
-  .mrow .mdel { color: var(--danger); }
-  .mrow .mrange { color: var(--muted); font-size: 12px; min-width: 92px; text-align: right; }
-  .mrow button { padding: 5px 9px; font-size: 12px; }
-  .meta-hist-wrap .hist { max-height: 320px; }
-  /* vista previa de la meta (el overlay real dentro de un cuadro chico) */
-  .mpv-wrap { margin: 0 0 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
-  .mpv-wrap > summary { list-style: none; cursor: pointer; padding: 10px 14px; font-size: 12px; font-weight: 700; letter-spacing: .14em;
-    text-transform: uppercase; color: var(--text); display: flex; align-items: center; gap: 8px; }
-  .mpv-wrap > summary::-webkit-details-marker { display: none; }
-  .mpv-wrap > summary small { color: var(--muted); font-weight: 400; letter-spacing: .04em; text-transform: none; }
-  .mpv-wrap > summary .chev { margin-left: auto; transition: transform .2s; }
-  .mpv-wrap[open] > summary .chev { transform: rotate(90deg); }
-  .mpv { position: relative; aspect-ratio: 1 / 1; width: min(360px, calc(100% - 24px)); overflow: hidden; margin: 0 auto; border-radius: 10px;
-    background: repeating-conic-gradient(#1a0c20 0% 25%, #12071a 0% 50%) 50% / 18px 18px; }
-  .mpv iframe { position: absolute; left: 0; top: 0; width: 640px; height: 640px; border: 0; transform-origin: 0 0; pointer-events: none; background: transparent; }
-  .mpv-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px 12px; font-size: 12px; color: var(--accent-2); }
-  .mpv-bar span { flex: 1; }
+  /* número grande (bits acumulados) */
+  .count-now { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin: 4px 0 16px; }
+  .count-big { font-size: 44px; font-weight: 800; color: #fff; text-shadow: 0 0 16px rgba(255,79,184,.55); line-height: 1; }
+  .count-sub { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--accent-2); letter-spacing: .04em; }
   /* acceso */
   #gate { display: none; position: fixed; inset: 0; z-index: 50; background: radial-gradient(circle at 50% 30%, #2A0E2C 0%, var(--bg) 70%);
     align-items: center; justify-content: center; padding: 20px; }
@@ -489,8 +463,7 @@
     <span class="who"><span id="whoami"></span> <button class="ghost small" id="btnLogout">Salir</button></span>
   </div>
   <div class="ovlights">
-    <div class="light" id="lightTimer" title="Overlay del timer en OBS con clave y chat conectado: cuenta tiempo y subs de la meta"><span class="ld"></span>Overlay timer <small id="lightTimerTx">sin contar</small></div>
-    <div class="light" id="lightMeta" title="Overlay de la meta en OBS con clave (solo muestra; las subs las cuenta el timer)"><span class="ld"></span>Overlay meta <small id="lightMetaTx">sin contar</small></div>
+    <div class="light" id="lightTimer" title="Overlay del timer en OBS con clave y chat conectado: es el que cuenta"><span class="ld"></span>Overlay timer <small id="lightTimerTx">sin contar</small></div>
     <button class="light listen-chip" id="listenChip" title="Si este panel también escucha el chat, sirve de respaldo por si OBS se cae. En celular conviene apagarlo."><span class="ld"></span>Este panel <small id="listenTx">...</small></button>
   </div>
   <div class="rules-warn" id="rulesWarn" hidden></div>
@@ -580,61 +553,21 @@
     </div>
   </div>
 
-  <!-- META DE SUBS -->
-  <div class="block meta-block" id="metaBlock">
+  <!-- SUBS ACUMULADAS -->
+  <div class="block" id="subsBlock">
     <div class="block-head">
-      <div class="title">Meta de subs</div>
-      <button class="fit ghost small" id="btnMetaShow">OCULTAR EN OBS</button>
+      <div class="title">Subs acumuladas <small>todo el extensible</small></div>
     </div>
-    <div class="meta-now">
-      <div class="meta-big" id="metaBig">0</div>
-      <div class="meta-sub"><span class="mdot" id="metaDot"></span><span id="metaSub">Calabaza · 0 / 15</span></div>
-    </div>
-
-    <details class="mpv-wrap" id="metaPvWrap">
-      <summary class="mpv-sum">Vista previa de la meta <small>(igual que en OBS, fuente de 640 x 640)</small><span class="chev">&rsaquo;</span></summary>
-      <div class="mpv" id="metaPv"></div>
-      <div class="mpv-bar">
-        <span id="metaPvNext"></span>
-      </div>
-      <p class="hint" style="margin:0 12px 12px;">Es el overlay real en vivo: muestra los cambios de contenedor, los efectos y lo que pruebes con los botones. Mientras está cerrada no consume nada.</p>
-    </details>
-
-    <div class="sublabel">Corregir el conteo (solo la meta; no toca el tiempo)</div>
+    <div class="count-now"><div class="count-big" id="subsBig">0</div><div class="count-sub">subs (cada sub cuenta 1, aunque haya multiplicador; un regalo de 5 = 5)</div></div>
     <div class="row">
-      <button class="fit" id="btnMetaMinus">-1</button>
-      <button class="fit" id="btnMetaPlus">+1</button>
-      <div class="pin"><input type="number" class="nospin" id="metaSetVal" min="0" step="1" placeholder="0"><span>subs</span></div>
-      <button class="fit" id="btnMetaSet">NÚMERO FIJO</button>
-      <button class="fit ghost" id="btnMetaReset">Reiniciar a 0</button>
+      <div class="pin"><input type="number" class="nospin" id="subsVal" min="1" step="1" placeholder="1"><span>subs</span></div>
+      <button class="fit" id="btnSubsAdd">+ SUMAR</button>
+      <button class="fit" id="btnSubsSub">- QUITAR</button>
+      <button class="fit" id="btnSubsSet">NÚMERO FIJO</button>
+      <button class="fit ghost" id="btnSubsReset">Reiniciar a 0</button>
     </div>
-    <div class="flash" id="metaFlash"></div>
-
-    <hr>
-    <div class="sublabel">Contenedores</div>
-    <div class="row">
-      <span class="meta-lbl">Cambiar cada</span>
-      <div class="pin"><input type="number" class="nospin" id="metaPer" min="1" step="1" value="15"><span>subs</span></div>
-      <button class="fit primary" id="btnMetaSave">GUARDAR</button>
-      <button class="fit ghost small" id="btnMetaUndo" hidden>Deshacer cambios</button>
-    </div>
-    <div class="meta-list" id="metaList"></div>
-    <div class="row" style="margin-top:8px;"><button class="fit ghost small" id="btnMetaAdd">+ AGREGAR CONTENEDOR</button></div>
-    <p class="hint" id="metaHint">En cada lugar elige qué contenedor va (se puede repetir), muévelo con las flechas o quítalo con la X. Los cambios se aplican al darle GUARDAR. Al llegar al final de cada contenedor brilla y salen murciélagos 4 segundos, y pasa al siguiente. Después del último se queda lleno y el número sigue subiendo.</p>
-
-    <div class="sublabel" style="margin-top:14px;">Efectos en OBS (no tocan el conteo)</div>
-    <div class="row">
-      <button class="fit small" id="btnFxMini">EFECTO 2 S</button>
-      <button class="fit small ghost" id="btnFxTrans">Probar cambio de contenedor</button>
-      <button class="fit small ghost" id="btnFxPremium">Probar efecto premium</button>
-      <button class="fit small ghost" id="btnMetaDownload">Descargar overlay meta</button>
-    </div>
-
-    <details class="meta-hist-wrap">
-      <summary class="sublabel" style="cursor:pointer; margin-top:14px;">Historial de la meta &rsaquo;</summary>
-      <div class="hist" id="metaHist"></div>
-      <div class="pager"><button class="ghost" id="mhNewer">&lsaquo; Más recientes</button><span id="mhInfo"></span><button class="ghost" id="mhOlder">Más antiguos &rsaquo;</button></div>
-    </details>
+    <div class="flash" id="subsFlash"></div>
+    <p class="hint">Las subs del chat se suman aquí solas. Los botones de este cuadro <b>solo cambian el conteo</b>; el tiempo no se toca. Los botones de sub del timer ("Sumar a mano un evento") suman el tiempo y también +1 aquí.</p>
   </div>
 
   <!-- BITS ACUMULADOS -->
@@ -642,7 +575,7 @@
     <div class="block-head">
       <div class="title">Bits acumulados <small>todo el extensible</small></div>
     </div>
-    <div class="meta-now"><div class="meta-big" id="bitsBig">0</div><div class="meta-sub">bits (cheers del chat; los Power-ups se suman a mano)</div></div>
+    <div class="count-now"><div class="count-big" id="bitsBig">0</div><div class="count-sub">bits (cheers del chat; los Power-ups se suman a mano)</div></div>
     <div class="row">
       <div class="pin"><input type="number" class="nospin" id="bitsAddVal" min="1" step="1" placeholder="0"><span>bits</span></div>
       <button class="fit" id="btnBitsAdd">+ SUMAR</button>
@@ -919,14 +852,8 @@
       <button class="fit primary" id="btnCopyObs">COPIAR LINK TIMER CON CLAVE</button>
       <button class="fit ghost" id="btnCopyView">Sin clave</button>
     </div>
-    <div class="sublabel" style="margin-top:14px;">Overlay de la meta de subs <span style="text-transform:none;letter-spacing:.02em;color:var(--accent-2)">· en OBS ponle 640 x 640 (se centra sola)</span></div>
-    <div class="row">
-      <button class="fit primary" id="btnCopyMeta">COPIAR LINK META CON CLAVE</button>
-      <button class="fit ghost" id="btnCopyMetaView">Sin clave</button>
-    </div>
     <div class="flash" id="obsFlash"></div>
-    <p class="hint">Cada link es exclusivo de su overlay: en OBS van en dos fuentes de navegador distintas.
-      Con clave: el overlay muestra <b>y cuenta</b> aunque no haya ningún panel abierto. Sin clave: solo muestra.
+    <p class="hint">Con clave: el overlay muestra <b>y cuenta</b> aunque no haya ningún panel abierto. Sin clave: solo muestra.
       La clave se guarda solo en este navegador. No muestres el link con clave en pantalla; si se filtra, cambia la contraseña en Firebase.</p>
     <hr>
     <div class="sublabel">Descargar overlay con el estilo actual</div>
@@ -936,7 +863,7 @@
     <p class="hint">Genera un HTML solo con el timer, con los colores, fuente, posición e imágenes de ahora fijos y sin el panel. El tiempo sigue saliendo de Firebase.</p>
   </details>
 
-  <div class="footer">Overlays para OBS: <a id="displayLink" class="chip" href="?display" target="_blank">timer</a><a id="displayMeta" class="chip" href="meta.html?display" target="_blank">meta de subs</a> · fondo transparente</div>
+  <div class="footer">Overlays para OBS: <a id="displayLink" class="chip" href="?display" target="_blank">timer</a> · fondo transparente</div>
 </div>
 
 <!-- HISTORIAL (derecha) -->
@@ -944,7 +871,7 @@
   <div class="block hist-card">
     <div class="block-head">
       <div class="title">Historial</div>
-      <div class="legend"><span><i style="background:var(--ok)"></i>Automático</span><span><i style="background:var(--danger)"></i>Manual</span><span><i style="background:var(--warn)"></i>No contado</span><span><i style="background:var(--x2)"></i>Multiplicador</span><span><i style="background:var(--nometa)"></i>Tiempo sí, meta no</span></div>
+      <div class="legend"><span><i style="background:var(--ok)"></i>Automático</span><span><i style="background:var(--danger)"></i>Manual</span><span><i style="background:var(--warn)"></i>No contado</span><span><i style="background:var(--x2)"></i>Multiplicador</span><span><i style="background:var(--nometa)"></i>Tiempo sí, +1 de subs no</span></div>
     </div>
     <div class="hist" id="hist"></div>
     <div class="pager"><button class="ghost" id="histNewer">&lsaquo; Más recientes</button><span id="histInfo"></span><button class="ghost" id="histOlder">Más antiguos &rsaquo;</button></div>
@@ -1792,17 +1719,16 @@
   const planLabel = (p) => ({ Prime: "Prime", "1000": "T1", "2000": "T2", "3000": "T3" }[String(p)] || "T1");
 
   /* ================================================================
-     META DE SUBS: la alimenta el timer
-     Cada sub se cuenta UNA vez en /meta/tally (candado con el id del mensaje de Twitch
-     dentro de la misma transacción que suma). Esa transacción dice cuántas subs NUEVAS
-     entraron, y con eso se suma el tiempo. Así la meta y el tiempo siempre cuadran,
-     y el multiplicador solo afecta al tiempo: en la meta cada sub vale 1.
+     REGISTRO DE SUBS (interno, no se ve en el panel)
+     Cada sub se registra UNA vez en /meta/tally (candado con el id del mensaje de Twitch
+     dentro de la misma transacción). Esa transacción dice cuántas subs NUEVAS entraron, y
+     con eso se suma el tiempo: así ninguna copia (OBS, PC) cuenta dos veces la misma sub y
+     los regalos masivos cuadran (anuncio + avisos sueltos). "count" lleva el total de subs.
      tally = { count, locks: { idEvento: hora }, bulks: { idRegalo: { n, got, cr, by, ts, done } } }
        n = subs anunciadas en un regalo masivo, got = avisos sueltos que llegaron, cr = ya sumadas
-     (Misma estructura que usa meta.html para sus controles manuales.)
+     (La ruta /meta/tally se conserva para no perder lo ya registrado.)
   ================================================================ */
-  const metaTallyRef = ref(db, "meta/tally");
-  const metaHistRef = ref(db, "meta/history");
+  const subsRegRef = ref(db, "meta/tally");
   const H48 = 48 * 3600 * 1000;
   const LOCK_TTL = 30 * 60 * 1000;  // candados de subs: 30 min
   const BULK_TTL = 3 * 3600 * 1000; // regalos masivos ya revisados: 3 h
@@ -1810,10 +1736,10 @@
   const BACKUP_DELAY = 1500;        // las copias de respaldo esperan esto por su lugar en la fila
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const lockKey = (k) => "e" + String(k).replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 120);
-  let metaTally = {};
+  let subsReg = {};
   let timerPresence = {};
   if (CAN_COUNT) {
-    onValue(metaTallyRef, (s) => { metaTally = s.val() || {}; if (hooks.meta) hooks.meta(); });
+    onValue(subsRegRef, (s) => { subsReg = s.val() || {}; if (hooks.subs) hooks.subs(); });
     onValue(ref(db, "presence"), (s) => { timerPresence = s.val() || {}; });
   }
 
@@ -1895,7 +1821,7 @@
     let committed = false, ok = false;
     for (let i = 0; i < 6 && !ok; i++) {
       try {
-        const res = await runTransaction(metaTallyRef, fn, { applyLocally: false });
+        const res = await runTransaction(subsRegRef, fn, { applyLocally: false });
         committed = res.committed; ok = true;
       } catch (e) { await sleep(1000 * (i + 1)); }
     }
@@ -1903,13 +1829,6 @@
     batch.forEach((b, i) => b.res(!ok ? { failed: true } : (committed && !outs[i].skip ? outs[i] : null)));
     opBusy = false;
     pumpOps();
-  }
-
-  function metaHistory(kind, text, delta, note) {
-    const e = { ts: now(), kind, text: String(text).slice(0, 280), by: whereLabel().slice(0, 80) };
-    if (note) e.note = String(note).slice(0, 280);
-    if (delta != null) e.delta = Math.round(delta);
-    push(metaHistRef, e).catch(() => {});
   }
 
   // respaldo: la primera copia con chat cuenta al instante; las demás esperan su turno.
@@ -1922,9 +1841,9 @@
     const i = live.indexOf(INSTANCE);
     return i < 0 ? live.length : i;
   }
-  const alreadyCounted = (op) => !!(op.lock && metaTally.locks && metaTally.locks[op.lock] != null);
+  const alreadyCounted = (op) => !!(op.lock && subsReg.locks && subsReg.locks[op.lock] != null);
 
-  // Cuenta subs: primero la meta (+1 por sub nueva), después el tiempo de esas subs nuevas.
+  // Cuenta subs: primero el registro (+1 por sub nueva), después el tiempo de esas subs nuevas.
   async function countSub(op, plan, text, kind, noteFn) {
     const wait = myRank() * BACKUP_DELAY;
     if (wait) { await sleep(wait); if (alreadyCounted(op)) return; }
@@ -1942,17 +1861,11 @@
         const w = await runTransaction(ref(db, "events/fail_" + op.lock), (cur) => cur !== null ? undefined : now());
         if (!w.committed) return;
       } catch (e) {}
-      addHistory("skip", text, null, "NO SE CONTÓ: Firebase no guardó esta sub (ni meta ni tiempo). Súmala a mano con el botón de sub del timer.");
-      metaHistory("warn", text, null, "No se pudo contar porque falló Firebase. Si la sumas a mano desde el timer, también se suma aquí.");
+      addHistory("skip", text, null, "NO SE CONTÓ: Firebase no guardó esta sub. Súmala a mano con el botón de sub del timer.");
       return;
     }
     if (!r || r.delta <= 0) return;                     // ya contada por otra copia, o nada nuevo
     const note = noteFn ? noteFn(r) : "";
-    metaHistory(kind, text, r.delta, note);
-    // regalo de 5 o más de golpe: efecto premium en el overlay de la meta (lo manda solo la copia que lo contó)
-    if (op.t === "bulk" && op.n >= 5) {
-      set(ref(db, "meta/fx"), { id: "p" + op.lock, type: "premium", ts: now(), n: op.n, by: op.by || "" }).catch(() => {});
-    }
     const cat = planCat(plan), m = mult(cat);
     const ms = Math.round(secondsForPlan(plan) * r.delta * m * 1000);
     if (ms <= 0) return;
@@ -1961,36 +1874,36 @@
       try { applied = await applyDelta(ms, true); failed = false; } catch (e) { await sleep(1000 * (i + 1)); }
     }
     const t = text + (r.delta > 1 ? ` (${r.delta} subs)` : "") + (m > 1 ? " · " + fLabel(m) : "");
-    if (failed) addHistory("skip", t, ms, "La meta sí lo contó, pero no se pudo sumar el tiempo (sin conexión). Súmalo a mano.");
+    if (failed) addHistory("skip", t, ms, "No se pudo sumar el tiempo (sin conexión). Súmalo a mano.");
     else if (applied) {
       addHistory(m > 1 ? "auto-x2" : "auto", t, ms, note);
       const nSubs = Math.max(1, r.delta), per = ms / nSubs;
       const base = op.by ? `Regalo de ${op.by}` : text;
       emitPops(Array.from({ length: nSubs }, (_, i) => ({ d: per, k: "sub", m, lab: nSubs > 1 ? `${base} ${i + 1}/${nSubs}` : text })));
     }
-    else addHistory("skip", t, ms, "No sumó tiempo: el timer ya había terminado (la meta sí lo contó)");
+    else addHistory("skip", t, ms, "No sumó tiempo: el timer ya había terminado");
   }
 
   // revisión de regalos masivos: compara lo anunciado con los avisos sueltos que llegaron
   let sweeping = false;
   async function sweepBulks() {
-    if (sweeping || !metaTally || !metaTally.bulks || !offsetLoaded) return;
+    if (sweeping || !subsReg || !subsReg.bulks || !offsetLoaded) return;
     sweeping = true;
     try {
-      for (const [gid, b] of Object.entries(metaTally.bulks)) {
+      for (const [gid, b] of Object.entries(subsReg.bulks)) {
         if (!b || b.done || now() - Math.max(num(b.ts), num(b.lt)) < BULK_WAIT) continue;
         const r = await runOp({ t: "done", gid });
         if (!r || !r.bulk) continue;
         const B = r.bulk, n = num(B.n), got = num(B.got), who = B.by || "alguien";
         if (n > 0 && got === 0) {
-          metaHistory("warn", `Regalo de ${who}: se anunciaron ${n} subs, pero no llegó ningún aviso suelto`, null,
-            `Se contaron las ${n} del anuncio. Si el conteo subió de más con este regalo, resta la diferencia a mano.`);
+          addHistory("info", `Regalo de ${who}: se anunciaron ${n} subs, pero no llegó ningún aviso suelto`, null,
+            `Se sumó el tiempo de las ${n} del anuncio. Si sumó de más con este regalo, quita la diferencia a mano.`);
         } else if (n > 0 && got < n) {
-          metaHistory("warn", `Regalo de ${who}: se anunciaron ${n} subs y llegaron ${got} avisos sueltos`, null,
-            `Se contaron las ${n} del anuncio. Twitch no mandó ${n - got} ${n - got === 1 ? "aviso" : "avisos"}; no hace falta hacer nada.`);
+          addHistory("info", `Regalo de ${who}: se anunciaron ${n} subs y llegaron ${got} avisos sueltos`, null,
+            `Se sumó el tiempo de las ${n} del anuncio. Twitch no mandó ${n - got} ${n - got === 1 ? "aviso" : "avisos"}; no hace falta hacer nada.`);
         } else if (n > 0 && got > n) {
-          metaHistory("warn", `Regalo de ${who}: llegaron ${got} avisos sueltos y se anunciaron solo ${n}`, null,
-            `Se contaron ${got}. Revisa si es correcto.`);
+          addHistory("info", `Regalo de ${who}: llegaron ${got} avisos sueltos y se anunciaron solo ${n}`, null,
+            `Se sumó el tiempo de ${got}. Revisa si es correcto.`);
         }
       }
     } finally { sweeping = false; }
@@ -2024,7 +1937,7 @@
     }
     if (cmd !== "USERNOTICE") return;
 
-    // subs: candado dentro de /meta/tally (cuenta para la meta y para el tiempo)
+    // subs: candado dentro del registro de subs (/meta/tally)
     const mid = tags["msg-id"] || "";
     const tlock = lockKey(evId);
     const anon = mid.startsWith("anon") || String(tags.login || "").toLowerCase() === "ananonymousgifter";
@@ -2651,15 +2564,6 @@
       copyText(baseDisplay() + "#k=" + encodeURIComponent(k), "Link del TIMER copiado. Pégalo en la fuente de navegador de OBS.");
     });
     $("btnCopyView").addEventListener("click", () => copyText(baseDisplay(), "Link del timer sin clave copiado (solo muestra, no cuenta)."));
-    const metaDisplay = () => location.origin + location.pathname.replace(/[^/]*$/, "") + "meta.html?display";
-    $("btnCopyMeta").addEventListener("click", () => {
-      const k = $("ovKey").value.trim();
-      if (!k) { flash("obsFlash", "Escribe la clave del overlay primero."); $("ovKey").focus(); return; }
-      lsSet(KEY_LS, k);
-      copyText(metaDisplay() + "#k=" + encodeURIComponent(k), "Link de la META copiado. Pégalo en otra fuente de navegador de OBS.");
-    });
-    $("btnCopyMetaView").addEventListener("click", () => copyText(metaDisplay(), "Link de la meta sin clave copiado (solo muestra, no cuenta)."));
-
     /* ---------------- descargar overlay ----------------
        Toma este mismo archivo, quita el panel y deja el estilo actual fijo. */
     $("btnDownload").addEventListener("click", async () => {
@@ -2691,212 +2595,39 @@
       }
     });
 
-    /* ---------------- meta de subs ----------------
-       Las etapas y los contenedores se dibujan en meta.html; aquí solo se controlan. */
-    const metaStagesRef = ref(db, "meta/stages"), metaVisRef = ref(db, "meta/visible"), metaFxRef = ref(db, "meta/fx");
-    const CONT = {
-      calabaza: { name: "Calabaza", color: "#ff7a1a" },
-      verde:    { name: "Calabaza verde", color: "#22c55e" },
-      amarilla: { name: "Calabaza amarilla", color: "#facc15" },
-      morada:   { name: "Calabaza morada", color: "#a855f7" },
-      roja:     { name: "Calabaza roja", color: "#ef4444" }
-    };
-    const CONT_ORDER = ["calabaza", "verde", "amarilla", "morada", "roja"];
-    const MAX_SLOTS = 20;
-    const cleanSt = (v) => {
-      const per = Math.max(1, Math.min(10000, Math.floor(num(v && v.per, 15))));
-      let order = Array.isArray(v && v.order) ? v.order.filter((k) => CONT[k]).slice(0, MAX_SLOTS) : [];
-      if (!order.length) order = CONT_ORDER.slice();
-      return { per, order };
-    };
-    let mStages = cleanSt({}), mDraft = cleanSt({}), mDirty = false, mVisible = true;
-    const mCount = () => Math.max(0, Math.floor(num(metaTally && metaTally.count)));
-    const stageOf = (c, st) => Math.min(st.order.length - 1, Math.floor(c / st.per));
-
-    function renderMetaNow() {
-      const c = mCount(), st = mStages, i = stageOf(c, st), goal = st.per * (i + 1);
-      const k = CONT[st.order[i]] || CONT.calabaza;
-      $("metaBig").textContent = c;
-      $("metaSub").textContent = `${k.name} · ${c} / ${goal}` + (i === st.order.length - 1 && c >= goal ? " · último contenedor lleno" : ` · contenedor ${i + 1} de ${st.order.length}`);
-      const lastSt = i === st.order.length - 1;
-      const pvNext = $("metaPvNext");
-      if (pvNext) pvNext.textContent = lastSt
-        ? (c >= goal ? `Último contenedor lleno · ${c - goal} subs extra` : `Último contenedor · faltan ${goal - c} para llenarlo`)
-        : `Faltan ${goal - c} subs para pasar a ${(CONT[st.order[i + 1]] || CONT.calabaza).name}`;
-      $("metaDot").style.background = k.color;
-      $("metaDot").style.color = k.color;
-      renderMetaList();
-    }
-    function renderMetaList() {
-      const st = mDraft, live = stageOf(mCount(), mStages);
-      $("metaList").innerHTML = st.order.map((id, i) => {
-        const k = CONT[id], a = st.per * i, b = st.per * (i + 1);
-        const last = i === st.order.length - 1;
-        const opts = Object.keys(CONT).map((cid) => `<option value="${cid}" ${cid === id ? "selected" : ""}>${esc(CONT[cid].name)}</option>`).join("");
-        return `<div class="mrow ${!mDirty && i === live ? "now" : ""}">
-          <span class="mn">${i + 1}</span><span class="mdot" style="background:${k.color};color:${k.color}"></span>
-          <select data-mpick="${i}" title="Qué contenedor va en este lugar">${opts}</select>
-          <span class="mrange">${a} a ${b}${last ? " y más" : ""}</span>
-          <button class="ghost" data-mup="${i}" ${i === 0 ? "disabled" : ""} title="Subir">&#9650;</button>
-          <button class="ghost" data-mdown="${i}" ${last ? "disabled" : ""} title="Bajar">&#9660;</button>
-          <button class="ghost mdel" data-mdel="${i}" ${st.order.length <= 1 ? "disabled" : ""} title="Quitar este lugar">&#10005;</button>
-        </div>`;
-      }).join("");
-      $("btnMetaAdd").disabled = st.order.length >= MAX_SLOTS;
-      $("btnMetaUndo").hidden = !mDirty;
-      $("btnMetaSave").classList.toggle("primary", true);
-      $("btnMetaSave").textContent = mDirty ? "GUARDAR CAMBIOS" : "GUARDAR";
-    }
-    $("metaList").addEventListener("change", (e) => {
-      const sel = e.target.closest("[data-mpick]");
-      if (!sel || !CONT[sel.value]) return;
-      const o = mDraft.order.slice(); o[Number(sel.dataset.mpick)] = sel.value;
-      mDraft = { ...mDraft, order: o }; mDirty = true; renderMetaList();
-    });
-    $("btnMetaAdd").addEventListener("click", () => {
-      if (mDraft.order.length >= MAX_SLOTS) return;
-      // sugiere el primero que todavía no está en la lista (o repite el último)
-      const next = Object.keys(CONT).find((k) => !mDraft.order.includes(k)) || mDraft.order[mDraft.order.length - 1];
-      mDraft = { ...mDraft, order: [...mDraft.order, next] }; mDirty = true; renderMetaList();
-    });
-    $("metaList").addEventListener("click", (e) => {
-      const del = e.target.closest("[data-mdel]");
-      if (del) {
-        if (mDraft.order.length <= 1) return;
-        const o = mDraft.order.slice(); o.splice(Number(del.dataset.mdel), 1);
-        mDraft = { ...mDraft, order: o }; mDirty = true; renderMetaList();
-        return;
-      }
-      const up = e.target.closest("[data-mup]"), dn = e.target.closest("[data-mdown]");
-      if (!up && !dn) return;
-      const i = Number((up || dn).dataset[up ? "mup" : "mdown"]), j = up ? i - 1 : i + 1;
-      const o = mDraft.order.slice(); [o[i], o[j]] = [o[j], o[i]];
-      mDraft = { ...mDraft, order: o }; mDirty = true; renderMetaList();
-    });
-    $("metaPer").addEventListener("input", () => {
-      const v = Math.floor(num($("metaPer").value, 0));
-      if (v >= 1) { mDraft = { ...mDraft, per: v }; mDirty = true; renderMetaList(); }
-    });
-    $("btnMetaUndo").addEventListener("click", () => { mDraft = { ...mStages }; mDirty = false; $("metaPer").value = mStages.per; renderMetaList(); });
-    $("btnMetaSave").addEventListener("click", async () => {
-      const v = Math.floor(num($("metaPer").value, 0));
-      if (v < 1) { flash("metaFlash", "Pon cada cuántas subs cambia (1 o más)."); return; }
-      const st = cleanSt({ per: v, order: mDraft.order });
-      try {
-        await set(metaStagesRef, st);
-        metaHistory("manual", `Contenedores: cambia cada ${st.per} subs (${st.order.map((k) => CONT[k].name).join(", ")})`, null);
-        mDirty = false; flash("metaFlash", "Guardado. El overlay ya se acomodó.");
-      } catch (e) { flash("metaFlash", "No se pudo guardar."); }
-    });
-    onValue(metaStagesRef, (snap) => {
-      mStages = cleanSt(snap.val() || {});
-      if (!mDirty) { mDraft = { ...mStages }; if (document.activeElement !== $("metaPer")) $("metaPer").value = mStages.per; }
-      renderMetaNow();
-    });
-    onValue(metaVisRef, (snap) => {
-      mVisible = snap.val() !== false;
-      $("btnMetaShow").textContent = mVisible ? "OCULTAR EN OBS" : "MOSTRAR EN OBS";
-      $("btnMetaShow").classList.toggle("on", !mVisible);
-    });
-    $("btnMetaShow").addEventListener("click", () => set(metaVisRef, !mVisible));
-    hooks.meta = renderMetaNow;
-
-    /* vista previa: el overlay real (meta.html?display, sin clave: solo mira) dentro de un cuadro.
-       Se crea al abrir y se borra al cerrar, para que cerrada no gaste nada. */
-    const pvWrap = $("metaPvWrap"), pvBox = $("metaPv");
-    // la vista previa tiene el tamaño recomendado para la fuente de OBS (640 x 640), a escala
-    function pvScale() {
-      const fr = pvBox.querySelector("iframe"); if (!fr) return;
-      fr.style.transform = `scale(${pvBox.clientWidth / 640})`;
-    }
-    function pvOpen() {
-      if (pvBox.querySelector("iframe")) return;
-      const fr = document.createElement("iframe");
-      fr.src = location.pathname.replace(/[^/]*$/, "") + "meta.html?display";
-      fr.title = "Vista previa de la meta";
-      fr.setAttribute("tabindex", "-1");
-      pvBox.appendChild(fr);
-      pvScale();
-    }
-    function pvClose() { pvBox.innerHTML = ""; }
-    pvWrap.addEventListener("toggle", () => {
-      lsSet("bs_meta_pv", pvWrap.open ? "1" : "0");
-      if (pvWrap.open) pvOpen(); else pvClose();
-    });
-    new ResizeObserver(pvScale).observe(pvBox);
-    if (lsGet("bs_meta_pv") !== "0") pvWrap.open = true;      // abierta por defecto; recuerda si la cerraste
-    renderMetaNow();
-
-    // correcciones: van a la meta (no tocan el tiempo)
-    async function metaOp(op, text) {
+    /* ---------------- subs acumuladas ----------------
+       Solo el conteo (no el tiempo). Usa el mismo registro que cuenta las subs del chat. */
+    const subsCount = () => Math.max(0, Math.floor(num(subsReg && subsReg.count)));
+    hooks.subs = () => { $("subsBig").textContent = subsCount().toLocaleString("es-MX"); };
+    hooks.subs();
+    async function subsOp(op, text) {
       const r = await runOp(op);
-      if (r && r.failed) { flash("metaFlash", "Firebase no guardó el cambio. Intenta otra vez."); return; }
-      if (r && r.delta !== 0) metaHistory("manual", text, r.delta);
-      flash("metaFlash", r ? `Listo: ${r.after} subs.` : "Sin cambios.");
+      if (!r || r.failed) { flash("subsFlash", "Firebase no guardó el cambio. Intenta otra vez."); return; }
+      if (r.delta !== 0) addHistory("manual", text, null);
+      flash("subsFlash", `Listo: ${num(r.after).toLocaleString("es-MX")} subs.`);
     }
-    $("btnMetaPlus").addEventListener("click", () => metaOp({ t: "add", d: 1 }, "+1 a mano (solo la meta)"));
-    $("btnMetaMinus").addEventListener("click", () => { if (mCount() > 0) metaOp({ t: "add", d: -1 }, "-1 a mano (solo la meta)"); });
-    $("btnMetaSet").addEventListener("click", () => {
-      const v = Math.floor(num($("metaSetVal").value, -1));
-      if (v < 0) { flash("metaFlash", "Escribe un número de 0 en adelante."); return; }
-      metaOp({ t: "set", v }, `Número fijo: ${v}`);
+    const subsInput = () => Math.floor(num($("subsVal").value, 0));
+    $("btnSubsAdd").addEventListener("click", () => {
+      const v = subsInput() || 1;
+      if (v < 1) { flash("subsFlash", "Escribe cuántas subs sumar."); return; }
+      subsOp({ t: "add", d: v }, `Subs acumuladas: +${v} a mano (solo el conteo)`);
     });
-    $("btnMetaReset").addEventListener("click", () => {
-      if (!confirm("¿Reiniciar la meta de subs a 0? (el timer no cambia)")) return;
-      metaOp({ t: "set", v: 0 }, "Reiniciada a 0");
+    $("btnSubsSub").addEventListener("click", () => {
+      const v = subsInput() || 1;
+      if (v < 1) { flash("subsFlash", "Escribe cuántas subs quitar."); return; }
+      if (subsCount() <= 0) { flash("subsFlash", "Ya está en 0."); return; }
+      subsOp({ t: "add", d: -v }, `Subs acumuladas: -${Math.min(v, subsCount())} a mano (solo el conteo)`);
     });
-
-    // efectos: el overlay los reproduce y no tocan el conteo
-    const fx = (type) => set(metaFxRef, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, ts: now() });
-    $("btnFxMini").addEventListener("click", () => fx("mini"));
-    $("btnFxTrans").addEventListener("click", () => fx("transition"));
-    $("btnFxPremium").addEventListener("click", () => fx("premium"));
-
-    // descargar el overlay de la meta con los contenedores de ahora fijos
-    $("btnMetaDownload").addEventListener("click", async () => {
-      try {
-        const dir = location.pathname.replace(/[^/]*$/, "");
-        const src = await (await fetch(dir + "meta.html", { cache: "no-store" })).text();
-        const baked = "<script>window.__OVERLAY = " + JSON.stringify({ stages: mStages }).replace(/</g, "\\u003c") + ";<\/script>\n";
-        const mod = src.indexOf('<script type="module">');
-        if (mod < 0) throw new Error("archivo");
-        const out = src.slice(0, mod) + baked + src.slice(mod);
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([out], { type: "text/html" }));
-        a.download = "meta-bloodsitax-overlay.html";
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-        flash("metaFlash", "Overlay de la meta descargado. Para la luz verde, ábrelo con #k=clave al final.");
-      } catch (e) { flash("metaFlash", "No se pudo descargar: abre el panel desde GitHub Pages."); }
+    $("btnSubsSet").addEventListener("click", () => {
+      const v = Math.floor(num($("subsVal").value, -1));
+      if ($("subsVal").value === "" || v < 0) { flash("subsFlash", "Escribe el número de subs."); return; }
+      if (!confirm(`¿Poner las subs acumuladas en ${v}? (el timer no cambia)`)) return;
+      subsOp({ t: "set", v }, `Subs acumuladas fijadas en ${v}`);
     });
-
-    // historial de la meta, por páginas de 300
-    const metaHistEl = $("metaHist");
-    let mhPage = 0, mhAll = [], mhOff = null;
-    const MH_PAGE = 300;
-    function listenMetaHist() {
-      if (mhOff) mhOff();
-      mhOff = onValue(query(metaHistRef, limitToLast(MH_PAGE * (mhPage + 1) + 1)), (snap) => {
-        const rows = []; snap.forEach((c) => { const v = c.val(); if (v) rows.push(v); });
-        mhAll = rows.reverse(); renderMetaHist();
-      });
-    }
-    function renderMetaHist() {
-      const from = mhPage * MH_PAGE, rows = mhAll.slice(from, from + MH_PAGE);
-      $("mhInfo").textContent = rows.length ? `Página ${mhPage + 1} · ${from + 1} a ${from + rows.length}` : (mhPage ? "No hay más" : "Sin movimientos");
-      $("mhNewer").disabled = mhPage === 0;
-      $("mhOlder").disabled = mhAll.length <= from + MH_PAGE;
-      metaHistEl.innerHTML = rows.map((h) => {
-        const kind = ({ manual: "manual", warn: "skip", anon: "auto" })[h.kind] || "auto";
-        const d = h.delta == null ? (h.kind === "warn" ? "AVISO" : "") : (h.delta > 0 ? "+" + h.delta : String(h.delta));
-        const note = h.note ? `<span class="hn">${esc(h.note)}</span>` : "";
-        const by = h.by ? ` · ${esc(h.by)}` : "";
-        return `<div class="hrow ${kind}"><span class="hx">${esc(h.text)}</span><span class="hd">${d}</span>${note}<span class="ht">${timeLabel(h.ts)}${by}</span></div>`;
-      }).join("");
-    }
-    $("mhOlder").addEventListener("click", () => { mhPage++; listenMetaHist(); metaHistEl.scrollTop = 0; });
-    $("mhNewer").addEventListener("click", () => { mhPage = Math.max(0, mhPage - 1); listenMetaHist(); metaHistEl.scrollTop = 0; });
-    listenMetaHist();
+    $("btnSubsReset").addEventListener("click", () => {
+      if (!confirm("¿Reiniciar las subs acumuladas a 0? (el timer no cambia)")) return;
+      subsOp({ t: "set", v: 0 }, "Subs acumuladas reiniciadas a 0");
+    });
 
     /* ---------------- bits acumulados ---------------- */
     let bitsTotal = 0;
@@ -3005,11 +2736,10 @@
         if (sec <= 0) return;
         await applyDelta(sec * 1000);
         emitPops([{ d: sec * 1000, k: "manual", m, lab: ({ t1: "Sub T1 a mano", t2: "Sub T2 a mano", t3: "Sub T3 a mano", follow: "Follow a mano", donation: "Donación USD", donationMxn: "Donación MXN" })[k] }]);
-        // las subs sumadas a mano también suben 1 en la meta (sin multiplicador)
+        // las subs sumadas a mano también suben 1 en las subs acumuladas (sin multiplicador)
         if (k === "t1" || k === "t2" || k === "t3") {
           runOp({ t: "add", d: 1 }).then((r) => {
-            if (r && r.failed) addHistory("nometa", `Sub ${k.toUpperCase()} sumado a mano: el tiempo sí, la meta NO`, null, "Firebase no guardó el +1 de la meta. Súmalo a mano en el panel de la meta.");
-            else if (r && r.delta > 0) metaHistory("manual", `Sub ${k.toUpperCase()} sumado a mano desde el timer`, r.delta);
+            if (!r || r.failed) addHistory("nometa", `Sub ${k.toUpperCase()} sumado a mano: el tiempo sí, las subs acumuladas NO`, null, "Firebase no guardó el +1. Súmalo en Subs acumuladas.");
           });
         }
         addHistory(m > 1 ? "manual-x2" : "manual", quickNames[k] + (m > 1 ? " · " + fLabel(m) : ""), sec * 1000);
@@ -3086,7 +2816,7 @@
         if (h.kind === "info") d = "INFO";
         else if (h.kind === "skip") d = "no sumó";
         else if (h.kind === "end") d = "FIN";
-        else if (h.kind === "nometa") d = "SIN META";
+        else if (h.kind === "nometa") d = "SIN +1";
         else if (h.kind === "x2") d = "MULT";
         else if (h.delta != null) d = (h.delta >= 0 ? "+" : "-") + fmtDur(h.delta / 1000);
         const by = h.by ? `<em>${esc(h.by)}</em>` : "";
@@ -3111,7 +2841,6 @@
       $(id + "Tx").textContent = live ? (okText || "contando") : obs.length ? "sin chat" : (okText ? "no está en pantalla" : "sin contar");
     }
     onValue(ref(db, "presence"), (snap) => setLight("lightTimer", Object.values(snap.val() || {})), () => setLight("lightTimer", []));
-    onValue(ref(db, "meta/presence"), (snap) => setLight("lightMeta", Object.values(snap.val() || {}), "en pantalla"), () => setLight("lightMeta", [], "en pantalla"));
     hooks.ircStatus = () => {};
     onValue(ref(db, "presence"), (snap) => {
       const list = [];
@@ -3182,7 +2911,7 @@
       const bad = [];
       const tryW = async (name, fn) => { try { await fn(); } catch (e) { if (isPerm(e)) bad.push(name); } };
       await tryW("total de bits", () => update(bitsRef, { updated: now() }));
-      await tryW("meta de subs", () => update(ref(db, "meta/tally"), { updated: now() }));
+      await tryW("registro de subs", () => update(ref(db, "meta/tally"), { updated: now() }));
       await tryW("lista de follows", async () => { const r = ref(db, "follows/_check"); await set(r, { t: now(), s: "chk" }); await set(r, null); });
       await tryW("eventos (bits y raids)", () => set(ref(db, "events/_check"), now()));
       const el = $("rulesWarn");

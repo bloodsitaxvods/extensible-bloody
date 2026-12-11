@@ -1,14 +1,13 @@
-# Timer + Meta de subs BLOODSITAX: instalación paso a paso
+# Timer del extensible BLOODSITAX: instalación paso a paso
 
 ## Qué hace cada archivo
 
 | Archivo | Qué es |
 |---|---|
-| `index.html` | Panel del **timer** y su overlay. **Es el que cuenta todo**: subs, bits y raids. Cada sub suma tiempo (con multiplicador) y +1 a la meta (sin multiplicador). |
-| `meta.html` | **Solo el overlay** de la meta de subs (los contenedores). Muestra lo que cuenta el timer. Si lo abres sin `?display`, te manda al panel. |
+| `index.html` | Panel del **timer** y su overlay. **Es el que cuenta todo**: subs, bits, follows y raids. Cada sub suma tiempo (con multiplicador) y +1 a **Subs acumuladas** (sin multiplicador). |
 | `database.rules.json` | Reglas de seguridad de Firebase. |
 
-Todo se controla desde **un solo panel** (`index.html`): el timer y, más abajo, la sección **Meta de subs**.
+Todo se controla desde **un solo panel** (`index.html`).
 
 ---
 
@@ -27,12 +26,11 @@ Todo se controla desde **un solo panel** (`index.html`): el timer y, más abajo,
    - **Correo electrónico/contraseña** > Habilitar (solo la primera opción) > Guardar.
 3. Pestaña **Configuración** > **Dominios autorizados** > **Agregar dominio** > `bloodsitaxvods.github.io` (el dominio de tu GitHub Pages, sin `https://` y sin carpeta).
 
-## Paso 3. Pegar la configuración en los dos archivos
+## Paso 3. Pegar la configuración
 
 1. Abre `index.html` con un editor de texto y busca `CONFIG DE FIREBASE`.
 2. Reemplaza cada `PEGA_AQUI` con los datos del `firebaseConfig` del paso 1 (apiKey, authDomain, databaseURL, projectId, storageBucket, messagingSenderId, appId).
    - Si tu `firebaseConfig` no trae `databaseURL`, cópiala de Realtime Database (arriba de los datos sale algo como `https://timer-bloodsitax-default-rtdb.firebaseio.com`).
-3. Haz exactamente lo mismo en `meta.html`. **Los dos tienen que quedar con la misma config.**
 
 ## Paso 4. Crear la cuenta del overlay
 
@@ -44,7 +42,7 @@ Todo se controla desde **un solo panel** (`index.html`): el timer y, más abajo,
 ## Paso 5. Subir a GitHub
 
 1. Crea un repo nuevo en la cuenta `bloodsitaxvods` (por ejemplo `timer-bloodsitax`).
-2. Sube `index.html` y `meta.html` a la raíz del repo. (`database.rules.json` y esta guía pueden ir también; no tienen datos secretos.)
+2. Sube `index.html` a la raíz del repo. (`database.rules.json` y esta guía pueden ir también; no tienen datos secretos.)
 3. Repo > **Settings > Pages** > Source: **Deploy from a branch** > Branch: `main` / `(root)` > Save.
 4. Espera 1 o 2 minutos. Tu panel queda en `https://bloodsitaxvods.github.io/extensible-bloody/`.
 
@@ -73,7 +71,7 @@ counters
 2. Borra todo lo que hay, pega el contenido completo de `database.rules.json` y dale **Publicar**.
 
 Con esto:
-- Cualquiera puede **ver** el timer y la meta (OBS no inicia sesión con Google).
+- Cualquiera puede **ver** el timer (OBS no inicia sesión con Google).
 - Solo ustedes (`admins`) y el overlay con clave (`counters`) pueden **cambiar** cosas.
 - Nadie puede darse permisos desde la página; solo desde la consola de Firebase.
 
@@ -94,48 +92,38 @@ Arriba del panel, junto a las luces, está **Este panel**:
 
 El overlay de OBS siempre es el primero en contar; los paneles que escuchan son el respaldo.
 
-En el mismo panel, sección **Meta de subs**:
-1. **Cambiar cada**: cada cuántas subs pasa al siguiente contenedor (por ejemplo 15) > **GUARDAR**.
-2. Orden de los contenedores: flechas para subir o bajar > **GUARDAR**.
-3. Si ya tenías subs contadas, **Número fijo** con ese número.
+Si ya tenías subs contadas, ponlas en **Subs acumuladas** > **NÚMERO FIJO**.
 
-## Paso 9. Poner los overlays en OBS
+## Paso 9. Poner el overlay en OBS
 
 1. En el panel del timer, abre **Link para OBS** y escribe la **clave del overlay** (paso 4).
 2. **COPIAR LINK TIMER CON CLAVE** > OBS > Fuentes > `+` > **Navegador** > pega en URL. Ancho 1920, alto 1080.
-3. **COPIAR LINK META CON CLAVE** > otra fuente de **Navegador** > pega el link. Tamaño **640 x 640**: la meta se centra sola dentro de la fuente; después la mueves a donde quieras en la escena.
-4. En las dos fuentes, **desmarca** "Apagar fuente cuando no esté visible". Si no, el timer deja de contar cuando cambias de escena.
-5. Para que salgan en varias escenas: clic derecho > Copiar > en la otra escena, clic derecho > **Pegar (referencia)**. No uses "Pegar (duplicado)".
+3. En la fuente, **desmarca** "Apagar fuente cuando no esté visible". Si no, el timer deja de contar cuando cambias de escena.
+4. Para que salga en varias escenas: clic derecho > Copiar > en la otra escena, clic derecho > **Pegar (referencia)**. No uses "Pegar (duplicado)".
 
-Revisa arriba del panel las dos luces:
-- **Overlay timer: verde "contando"**. Es la importante: es la que cuenta subs y tiempo.
-- **Overlay meta: verde "en pantalla"**. Solo te dice que la calabaza está en OBS.
+Revisa arriba del panel la luz **Overlay timer: verde "contando"**: es la que cuenta subs y tiempo.
+
+Si antes tenías la fuente de la meta de subs (`meta.html`) en OBS, **quítala**: ese overlay ya no existe.
 
 ## Paso 10. Prueba antes del evento (5 minutos)
 
-1. Panel del timer > botón **Sub Tier 1 / Prime** (sumar a mano). Debe sumar 5 min al timer **y** 1 a la meta.
-2. Activa el multiplicador x2 con "Sub Tier 1" marcado y aprieta otra vez el botón: debe sumar 10 min al timer y **solo 1** a la meta.
-3. Sección Meta de subs > **EFECTO 2 S** y **Probar cambio de contenedor**: deben verse en OBS.
-4. Al terminar: meta > **Reiniciar a 0** (o Número fijo), timer > **Pon el tiempo exacto**, y si quieres borra los dos historiales.
+1. Panel del timer > botón **Sub Tier 1 / Prime** (sumar a mano). Debe sumar 5 min al timer **y** 1 a Subs acumuladas.
+2. Activa el multiplicador x2 con "Sub Tier 1" marcado y aprieta otra vez el botón: debe sumar 10 min al timer y **solo 1** a Subs acumuladas.
+3. **Números que caen** > **Probar**: deben verse en OBS.
+4. Al terminar: Subs acumuladas > **Reiniciar a 0** (o Número fijo), timer > **Pon el tiempo exacto**, y si quieres borra el historial.
 
 ## Paso 11. Durante el evento
 
-- **OBS (PC de ella)**: los dos overlays con clave. Es el contador principal.
+- **OBS (PC de ella)**: el overlay con clave. Es el contador principal.
 - **Tu PC**: panel del timer abierto. Es el respaldo con otra conexión a internet, y desde ahí haces las correcciones manuales.
 - **Correcciones manuales solo una persona**: los botones manuales siempre suman, así que si dos personas corrigen lo mismo, se suma doble.
 - Si una luz se pone roja, revisa OBS. Lo que pasó mientras estuvo roja lo ves en el historial.
 
-### Meta de subs (contenedores)
+### Subs acumuladas
 
-- Cada contenedor dura "Cambiar cada" subs. Con 15: el 1.º de 0 a 15, el 2.º de 15 a 30, etc.
-- Al llegar al final: se queda lleno mostrando el número nuevo (por ejemplo 22 · 15), brilla y salen murciélagos 4 segundos, y pasa al siguiente (22 · 30). Si un regalo salta varios, los hace uno por uno.
-- Después del último se queda lleno y el número sigue subiendo.
-- Si bajas el número o cambias "Cambiar cada", se acomoda directo, sin festejo.
-- Un regalo de 5 o más subs de golpe lanza el efecto premium (por ahora brillo y murciélagos).
-- **EFECTO 2 S**: lanza los murciélagos 2 segundos cuando quieras.
-- **OCULTAR EN OBS**: esconde la meta un rato sin quitar la fuente.
-
-- **Lista de contenedores:** en cada lugar eliges qué contenedor va (se puede repetir), lo mueves con las flechas, lo quitas con la X y agregas más con **+ AGREGAR CONTENEDOR** (hasta 20). Nada cambia en OBS hasta darle **GUARDAR**; **Deshacer cambios** vuelve a lo guardado.
+- Cada sub del chat suma 1 sola vez, aunque haya multiplicador (un regalo de 5 = 5).
+- Los botones de sub del timer (sumar a mano un evento) suman el tiempo **y** +1 aquí.
+- **+ SUMAR** / **- QUITAR** (la cantidad de la casilla; vacía = 1), **NÚMERO FIJO** y **Reiniciar a 0**: solo cambian el conteo, el tiempo no se toca.
 
 ### Bits acumulados
 
@@ -152,7 +140,7 @@ Revisa arriba del panel las dos luces:
 | Rojo | Sumado o quitado a mano |
 | Lila | Contado con multiplicador activo |
 | Naranja | No sumó tiempo (timer terminado o falla). Lee la nota: si dice **NO SE CONTÓ**, súmala a mano con el botón de sub |
-| Azul **SIN META** | Un botón manual sumó el tiempo, pero no el +1 de la meta. Suma 1 a mano en el panel de la meta |
+| Azul **SIN +1** | Un botón manual sumó el tiempo, pero no el +1 de Subs acumuladas. Súmalo con **+ SUMAR** en Subs acumuladas |
 
 ### Si el total de bits no se guarda
 
@@ -182,10 +170,7 @@ Los cheers que llegan casi al mismo tiempo se juntan en una sola escritura, así
 
 ## Paso 12. Limpiar lo viejo
 
-**Antes de borrar, pasa el conteo de la meta vieja:**
-1. Abre el panel viejo de la meta (con su link de siempre) > **Respaldo** > **EXPORTAR RESPALDO (JSON)**.
-2. En el panel nuevo de la meta: **Número fijo** con tu conteo y **Meta total** con tu meta.
-3. El estilo de la calabaza vuelve al original; ajústalo de nuevo o pásame el JSON.
+**Antes de borrar, pasa el conteo de subs viejo:** en el panel nuevo, **Subs acumuladas** > **NÚMERO FIJO** con tu conteo.
 
 **Borrar los proyectos viejos** (`timer-kiza` y `contador-subs-calabazas-bloody`):
 1. Confirma que Kiza ya no usa su timer: al borrarlo deja de funcionar para siempre.
@@ -214,4 +199,4 @@ En el panel del timer > **Conexión Twitch**: Client ID de tu app de dev.twitch.
 
 ## Cuando cambies `database.rules.json`
 
-Cada vez que este archivo cambie en el repo, hay que pegarlo otra vez en Firebase > Realtime Database > **Reglas** > **Publicar**. Las reglas actuales, además de decir quién puede escribir, revisan **qué** se escribe: el timer, el multiplicador, el tiempo total, los bits y la meta solo aceptan números y valores válidos (nada de tiempos negativos, multiplicador arriba de x20, inicio en el futuro ni campos raros).
+Cada vez que este archivo cambie en el repo, hay que pegarlo otra vez en Firebase > Realtime Database > **Reglas** > **Publicar**. Las reglas actuales, además de decir quién puede escribir, revisan **qué** se escribe: el timer, el multiplicador, el tiempo total, los bits y las subs acumuladas solo aceptan números y valores válidos (nada de tiempos negativos, multiplicador arriba de x20, inicio en el futuro ni campos raros).
