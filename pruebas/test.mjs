@@ -456,8 +456,76 @@ try {
   await sleep(800);
   ok(subsN() === 0, "no baja de 0");
 
+  console.log("\n13e) AGREGAR AL TIMER: pesos, bits y subs (convierte con Precios y redondea hacia arriba)");
+  const remNow = () => db("timer/isRunning") ? db("timer/endTime") - Date.now() : db("timer/remainingMs");
+  const near = (a, b) => Math.abs(a - b) < 1500;
+  const pesosT = () => db("pesos/total") || 0;
+  ok(await pc.evaluate(() => !!document.getElementById("pesosBlock") && !!document.getElementById("btnPesosTimer") && !!document.getElementById("btnBitsTimer") && !!document.getElementById("btnSubsTimer")), "hay cuadro de pesos y botón AGREGAR AL TIMER en los tres");
+  await pc.fill("#pesosVal", "8.43");
+  ok(await until(async () => (await pc.textContent("#pesosConv")).includes("+26 seg")), "8.43 MXN = 25.29 seg: muestra +26 seg (redondeo hacia arriba)", await pc.textContent("#pesosConv"));
+  // cancelar no cambia nada
+  dialogPolicy = () => false;
+  let r0 = remNow(), p0 = pesosT();
+  await pc.click("#btnPesosTimer"); await sleep(800);
+  ok(near(remNow(), r0) && pesosT() === p0, "si cancelas, no cambia nada");
+  dialogPolicy = () => true;
+  r0 = remNow();
+  await pc.click("#btnPesosTimer");
+  ok(await until(() => pesosT() === p0 + 8.43), "pesos acumulados +8.43");
+  ok(near(remNow() - r0, 26000), "timer +26 seg", (remNow() - r0) / 1000);
+  ok(dialogs.some((d) => /Agregar al timer \$8\.43 MXN/.test(d.msg) && /\+26 seg/.test(d.msg) && /1 min cada 20 MXN/.test(d.msg)), "la confirmación dice monto, tiempo y precio");
+  ok(hist().some((h) => /\$8\.43 MXN agregados al timer/.test(h.text) && h.delta === 26000), "historial con +26 seg");
+  ok(await until(() => Object.values(db("pops") || {}).some((p) => p.d === 26000 && /8\.43 MXN/.test(p.lab || ""))), "sale el +26 seg en OBS");
+  ok((await pc.inputValue("#pesosVal")) === "", "la casilla se limpia (no se suma dos veces por accidente)");
+  r0 = remNow(); p0 = pesosT();
+  await pc.fill("#pesosVal", "125"); await pc.click("#btnPesosTimer");
+  ok(await until(() => pesosT() === p0 + 125), "125 MXN al total");
+  ok(near(remNow() - r0, 375000), "125 MXN = +6 min 15 seg", (remNow() - r0) / 1000);
+  ok(await until(async () => (await pc.textContent("#pesosBig")).trim() === "$133.43"), "el cuadro muestra $133.43", await pc.textContent("#pesosBig"));
+  // bits
+  r0 = remNow(); const bb0 = db("bits/total") || 0;
+  await pc.fill("#bitsAddVal", "150"); await pc.click("#btnBitsTimer");
+  ok(await until(() => (db("bits/total") || 0) === bb0 + 150), "bits acumulados +150");
+  ok(near(remNow() - r0, 450000), "150 bits = +7 min 30 seg", (remNow() - r0) / 1000);
+  // subs T2
+  r0 = remNow(); const sb0 = subsN(), pk0 = Object.keys(db("pops") || {}).length;
+  await pc.fill("#subsVal", "3"); await pc.selectOption("#subsTier", "t2");
+  ok(await until(async () => (await pc.textContent("#subsConv")).includes("+30 min")), "3 subs T2: muestra +30 min");
+  await pc.click("#btnSubsTimer");
+  ok(await until(() => subsN() === sb0 + 3), "subs acumuladas +3");
+  ok(near(remNow() - r0, 1800000), "3 subs T2 = +30 min", (remNow() - r0) / 1000);
+  ok(await until(() => Object.values(db("pops") || {}).filter((p) => /Sub T2 a mano \d\/3/.test(p.lab || "")).length === 3), "salen 3 números en OBS (uno por sub)");
+  await pc.selectOption("#subsTier", "t1");
+  // con multiplicador x3
+  await pc.click("#btnBoostPlay");
+  await until(() => db("boost/isRunning") === true);
+  await pc.fill("#pesosVal", "20");
+  ok(await until(async () => /\+3 min.*x3/.test(await pc.textContent("#pesosConv"))), "con x3 activo la vista previa dice +3 min (x3)", await pc.textContent("#pesosConv"));
+  r0 = remNow();
+  await pc.click("#btnPesosTimer");
+  ok(await until(() => hist().some((h) => /\$20 MXN agregados al timer a mano · x3/.test(h.text))), "historial marca x3");
+  ok(near(remNow() - r0, 180000), "20 MXN con x3 = +3 min", (remNow() - r0) / 1000);
+  await pc.click("#btnBoostPause");
+  // vacío
+  await pc.fill("#pesosVal", ""); await pc.click("#btnPesosTimer");
+  ok(await until(async () => (await pc.textContent("#pesosFlash")).includes("Escribe el monto")), "sin monto: avisa y no hace nada");
+  // botones del total de pesos (solo el total)
+  r0 = remNow(); p0 = pesosT();
+  await pc.fill("#pesosVal", "50.5"); await pc.click("#btnPesosAdd");
+  ok(await until(() => pesosT() === Math.round((p0 + 50.5) * 100) / 100), "+ SUMAR 50.50 al total");
+  ok(near(remNow(), r0), "+ SUMAR no toca el timer");
+  await pc.fill("#pesosVal", "0.5"); await pc.click("#btnPesosSub");
+  ok(await until(() => pesosT() === Math.round((p0 + 50) * 100) / 100), "- QUITAR 0.50");
+  await pc.fill("#pesosVal", "1000"); await pc.click("#btnPesosSet");
+  ok(await until(() => pesosT() === 1000), "NÚMERO FIJO 1000");
+  ok(await until(async () => (await phone.textContent("#pesosBig")).trim() === "$1,000"), "el celular también lo ve");
+  await pc.click("#btnPesosReset");
+  ok(await until(() => pesosT() === 0), "Reiniciar a 0");
+
   // ======================================================================
   console.log("\n13b) Números que caen (+5 min) en OBS");
+  // que no queden números de las pruebas anteriores esperando su turno
+  await until(() => obs.evaluate(() => document.querySelectorAll("#pops .pop").length === 0), 15000);
   fb.adminWrite("style/pops", { dur: 1.5, max: 6 });          // rápido para la prueba
   await obs.evaluate(() => {
     window.__popLog = [];
@@ -620,7 +688,9 @@ try {
   // capturas para revisar a ojo
   await pc.evaluate(() => document.querySelector(".up-block").scrollIntoView());
   await pc.screenshot({ path: path.join(HERE, "shot-panel-uptime.png") });
+  await pc.fill("#pesosVal", "8.43"); await pc.fill("#bitsAddVal", "150"); await pc.fill("#subsVal", "3");
   await pc.evaluate(() => document.getElementById("subsBlock").scrollIntoView());
+  await sleep(1200);
   await pc.screenshot({ path: path.join(HERE, "shot-panel-subs.png") });
   await pc.evaluate(() => window.scrollTo(0, 0));
   await pc.screenshot({ path: path.join(HERE, "shot-panel-top.png") });
