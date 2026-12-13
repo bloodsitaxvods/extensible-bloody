@@ -124,13 +124,29 @@ Si antes tenías la fuente de la meta de subs (`meta.html`) en OBS, **quítala**
 - Cada sub del chat suma 1 sola vez, aunque haya multiplicador (un regalo de 5 = 5).
 - Los botones de sub del timer (sumar a mano un evento) suman el tiempo **y** +1 aquí.
 - **+ SUMAR** / **- QUITAR** (la cantidad de la casilla; vacía = 1), **NÚMERO FIJO** y **Reiniciar a 0**: solo cambian el conteo, el tiempo no se toca.
+- **AGREGAR AL TIMER** (botón rosa): para subs que no se contaron solas. Elige el precio (T1, T2 o T3), y suma el tiempo **y** las subs al conteo.
 
 ### Bits acumulados
 
 - Cada cheer del chat suma sus bits al total una sola vez, aunque haya multiplicador o el timer haya terminado.
-- **+ SUMAR**: para Power-ups o combos (no llegan por el chat). Solo suma al total de bits; el tiempo de esos bits súmalo con los botones del timer.
+- **AGREGAR AL TIMER** (botón rosa): para Power-ups o combos (no llegan por el chat). Suma el tiempo de esos bits **y** los bits al total.
+- **+ SUMAR**: solo suma al total de bits, sin tiempo.
 - **NÚMERO FIJO** y **Reiniciar a 0** para corregir.
 - Es la base para el contenedor de bits.
+
+### Pesos acumulados (donaciones MXN)
+
+- Escribe el monto (acepta centavos, por ejemplo 125.50) y dale **AGREGAR AL TIMER**: se convierte con el precio de **Cada 20 MXN** (en Precios), se suma ese tiempo al timer y el monto a Pesos acumulados.
+- Los segundos con decimales se redondean **hacia arriba**: 8.43 MXN con 1 min cada 20 MXN = 25.29 seg, se suman **26 seg**.
+- Abajo de la casilla ves en vivo cuánto tiempo va a sumar, y antes de sumar te pide confirmación con el monto, el tiempo y el precio.
+- Si hay multiplicador activo con "Donación MXN" marcado, se aplica.
+- **+ SUMAR**, **- QUITAR**, **NÚMERO FIJO** y **Reiniciar a 0** solo cambian el total de pesos, no el tiempo.
+
+### AGREGAR AL TIMER (en subs, bits y pesos)
+
+- Usa los precios de **Precios** y el multiplicador si está activo para esa categoría.
+- Redondea los segundos hacia arriba.
+- Suma el tiempo **y** la cantidad a su cuadro, deja su línea en el historial y saca el "+X min" en OBS. La casilla se limpia sola para que no se sume dos veces por accidente.
 
 ### Colores del historial del timer
 
@@ -199,4 +215,4 @@ En el panel del timer > **Conexión Twitch**: Client ID de tu app de dev.twitch.
 
 ## Cuando cambies `database.rules.json`
 
-Cada vez que este archivo cambie en el repo, hay que pegarlo otra vez en Firebase > Realtime Database > **Reglas** > **Publicar**. Las reglas actuales, además de decir quién puede escribir, revisan **qué** se escribe: el timer, el multiplicador, el tiempo total, los bits y las subs acumuladas solo aceptan números y valores válidos (nada de tiempos negativos, multiplicador arriba de x20, inicio en el futuro ni campos raros).
+Cada vez que este archivo cambie en el repo, hay que pegarlo otra vez en Firebase > Realtime Database > **Reglas** > **Publicar**. Las reglas actuales, además de decir quién puede escribir, revisan **qué** se escribe: el timer, el multiplicador, el tiempo total, los bits, los pesos y las subs acumuladas solo aceptan números y valores válidos (nada de tiempos negativos, multiplicador arriba de x20, inicio en el futuro ni campos raros).

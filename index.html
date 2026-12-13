@@ -415,7 +415,17 @@
   .pager { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
   .pager span { flex: 1; text-align: center; font-size: 11px; color: var(--muted); letter-spacing: .04em; line-height: 1.4; }
   .pager button { padding: 7px 10px; font-size: 11px; }
-  /* número grande (bits acumulados) */
+  /* botón rosa "AGREGAR AL TIMER" de los cuadros de subs, bits y pesos */
+  .add-timer { display: block; width: 100%; margin-top: 12px; padding: 15px; font-size: 15px; letter-spacing: .16em;
+    background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 18px rgba(255,79,184,.35); }
+  .add-timer:hover { background: #ff6cc6; border-color: #ff6cc6; }
+  .add-timer:disabled { opacity: .55; cursor: default; }
+  .conv-prev { display: block; margin-top: 8px; min-height: 16px; font-size: 13px; color: var(--accent-2); letter-spacing: .04em; }
+  .conv-prev b { color: #fff; }
+  select.tier { width: auto; padding: 8px 10px; font-size: 13px; }
+  .conv-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+  .conv-row .conv-prev { margin-top: 0; }
+  /* número grande (subs, bits y pesos acumulados) */
   .count-now { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin: 4px 0 16px; }
   .count-big { font-size: 44px; font-weight: 800; color: #fff; text-shadow: 0 0 16px rgba(255,79,184,.55); line-height: 1; }
   .count-sub { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--accent-2); letter-spacing: .04em; }
@@ -566,8 +576,13 @@
       <button class="fit" id="btnSubsSet">NÚMERO FIJO</button>
       <button class="fit ghost" id="btnSubsReset">Reiniciar a 0</button>
     </div>
+    <div class="conv-row">
+      <select class="tier" id="subsTier" title="Para AGREGAR AL TIMER: qué precio usar"><option value="t1">Precio T1 / Prime</option><option value="t2">Precio T2</option><option value="t3">Precio T3</option></select>
+      <span class="conv-prev" id="subsConv"></span>
+    </div>
+    <button class="add-timer" id="btnSubsTimer">AGREGAR AL TIMER</button>
     <div class="flash" id="subsFlash"></div>
-    <p class="hint">Las subs del chat se suman aquí solas. Los botones de este cuadro <b>solo cambian el conteo</b>; el tiempo no se toca. Los botones de sub del timer ("Sumar a mano un evento") suman el tiempo y también +1 aquí.</p>
+    <p class="hint">Las subs del chat se suman aquí solas. <b>+ SUMAR, - QUITAR, NÚMERO FIJO y Reiniciar</b> solo cambian el conteo. <b>AGREGAR AL TIMER</b> suma el tiempo de esas subs (con el precio del tier elegido) y también las suma aquí: es para una sub que no se contó sola.</p>
   </div>
 
   <!-- BITS ACUMULADOS -->
@@ -582,8 +597,29 @@
       <button class="fit" id="btnBitsSet">NÚMERO FIJO</button>
       <button class="fit ghost" id="btnBitsReset">Reiniciar a 0</button>
     </div>
+    <span class="conv-prev" id="bitsConv"></span>
+    <button class="add-timer" id="btnBitsTimer">AGREGAR AL TIMER</button>
     <div class="flash" id="bitsFlash"></div>
-    <p class="hint">Cada cheer del chat suma aquí sus bits una sola vez, aunque haya multiplicador o el timer haya terminado. "+ SUMAR" es para Power-ups o combos: <b>solo suma al total de bits</b>; el tiempo de esos bits súmalo con los botones del timer. Es la base para el contenedor de bits.</p>
+    <p class="hint">Cada cheer del chat suma aquí sus bits una sola vez, aunque haya multiplicador o el timer haya terminado. <b>+ SUMAR</b> solo suma al total de bits. <b>AGREGAR AL TIMER</b> suma el tiempo de esos bits y también los suma aquí: es para Power-ups o combos, que no llegan por el chat.</p>
+  </div>
+
+  <!-- PESOS ACUMULADOS -->
+  <div class="block" id="pesosBlock">
+    <div class="block-head">
+      <div class="title">Pesos acumulados <small>donaciones en MXN</small></div>
+    </div>
+    <div class="count-now"><div class="count-big" id="pesosBig">$0</div><div class="count-sub">pesos MXN (las donaciones se suman a mano; acepta centavos)</div></div>
+    <div class="row">
+      <div class="pin"><input type="number" class="nospin" id="pesosVal" min="0.01" step="0.01" placeholder="0"><span>MXN</span></div>
+      <button class="fit" id="btnPesosAdd">+ SUMAR</button>
+      <button class="fit" id="btnPesosSub">- QUITAR</button>
+      <button class="fit" id="btnPesosSet">NÚMERO FIJO</button>
+      <button class="fit ghost" id="btnPesosReset">Reiniciar a 0</button>
+    </div>
+    <span class="conv-prev" id="pesosConv"></span>
+    <button class="add-timer" id="btnPesosTimer">AGREGAR AL TIMER</button>
+    <div class="flash" id="pesosFlash"></div>
+    <p class="hint">Escribe el monto de la donación y dale <b>AGREGAR AL TIMER</b>: se convierte con el precio de "Cada 20 MXN" (en Precios), se suma ese tiempo y el monto se suma aquí. Los segundos con decimales se redondean hacia arriba (25.3 seg = 26 seg). <b>+ SUMAR, - QUITAR, NÚMERO FIJO y Reiniciar</b> solo cambian el total de pesos, no el tiempo.</p>
   </div>
 
   <!-- MULTIPLICADOR DE TIEMPO -->
@@ -2636,9 +2672,10 @@
       try {
         let after = 0;
         await runTransaction(bitsRef, (cur) => { const c = (cur && typeof cur === "object") ? cur : {}; after = Math.max(0, Math.floor(fn(Math.max(0, Math.floor(num(c.total)))))); return { ...c, total: after, updated: now() }; });
-        addHistory("manual", text, null);
+        if (text) addHistory("manual", text, null);
         flash("bitsFlash", `Listo: ${after.toLocaleString("es-MX")} bits.`);
-      } catch (e) { flash("bitsFlash", "No se pudo guardar."); }
+        return true;
+      } catch (e) { flash("bitsFlash", "No se pudo guardar."); return false; }
     }
     $("btnBitsAdd").addEventListener("click", () => {
       const v = Math.floor(num($("bitsAddVal").value, 0));
@@ -2654,6 +2691,113 @@
       if (!confirm("¿Reiniciar el total de bits a 0? (el timer no cambia)")) return;
       bitsTx(() => 0, "Total de bits reiniciado a 0");
     });
+
+    /* ---------------- pesos acumulados (MXN) ---------------- */
+    const pesosRef = ref(db, "pesos");          // { total, updated }  se suma a mano
+    let pesosTotal = 0;
+    const cents = (v) => Math.round(num(v) * 100) / 100;
+    const fmtPesos = (v) => "$" + cents(v).toLocaleString("es-MX", { minimumFractionDigits: cents(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+    onValue(pesosRef, (snap) => { const v = snap.val() || {}; pesosTotal = Math.max(0, cents(v.total)); $("pesosBig").textContent = fmtPesos(pesosTotal); }, () => {});
+    async function pesosTx(fn, text) {
+      try {
+        let after = 0;
+        await runTransaction(pesosRef, (cur) => { const c = (cur && typeof cur === "object") ? cur : {}; after = Math.max(0, cents(fn(Math.max(0, cents(c.total))))); return { total: after, updated: now() }; });
+        if (text) addHistory("manual", text, null);
+        flash("pesosFlash", `Listo: ${fmtPesos(after)} MXN.`);
+        return true;
+      } catch (e) { flash("pesosFlash", "No se pudo guardar."); return false; }
+    }
+    const pesosInput = () => cents($("pesosVal").value);
+    $("btnPesosAdd").addEventListener("click", () => {
+      const v = pesosInput();
+      if (!(v > 0)) { flash("pesosFlash", "Escribe cuántos pesos sumar."); return; }
+      pesosTx((t) => t + v, `Pesos sumados a mano al total: ${fmtPesos(v)} MXN (solo el total)`);
+    });
+    $("btnPesosSub").addEventListener("click", () => {
+      const v = pesosInput();
+      if (!(v > 0)) { flash("pesosFlash", "Escribe cuántos pesos quitar."); return; }
+      if (pesosTotal <= 0) { flash("pesosFlash", "Ya está en 0."); return; }
+      pesosTx((t) => t - v, `Pesos quitados a mano del total: ${fmtPesos(Math.min(v, pesosTotal))} MXN (solo el total)`);
+    });
+    $("btnPesosSet").addEventListener("click", () => {
+      const v = cents($("pesosVal").value === "" ? -1 : $("pesosVal").value);
+      if (v < 0) { flash("pesosFlash", "Escribe el total de pesos."); return; }
+      if (!confirm(`¿Poner los pesos acumulados en ${fmtPesos(v)} MXN? (el timer no cambia)`)) return;
+      pesosTx(() => v, `Total de pesos fijado en ${fmtPesos(v)} MXN`);
+    });
+    $("btnPesosReset").addEventListener("click", () => {
+      if (!confirm("¿Reiniciar los pesos acumulados a 0? (el timer no cambia)")) return;
+      pesosTx(() => 0, "Total de pesos reiniciado a 0");
+    });
+
+    /* ---------------- AGREGAR AL TIMER (subs, bits y pesos) ----------------
+       Convierte la cantidad con el precio de Precios, aplica el multiplicador si está activo
+       para esa categoría y redondea los segundos hacia arriba (25.3 seg = 26 seg).
+       Suma ese tiempo al timer y la cantidad a su cuadro, en un solo clic. */
+    const TIER_NAME = { t1: "T1", t2: "T2", t3: "T3" };
+    function convTime(kind) {
+      if (kind === "subs") {
+        const n = Math.floor(num($("subsVal").value, 0)) || ($("subsVal").value === "" ? 1 : 0);
+        const tier = $("subsTier").value, per = num(prices[tier]);
+        return { qty: n, ok: n >= 1 && n <= 1000, cat: tier, base: n * per, priceTx: `${fmtDur(per)} por sub ${TIER_NAME[tier]}`, qtyTx: `${n} ${n === 1 ? "sub" : "subs"} ${TIER_NAME[tier]}` };
+      }
+      if (kind === "bits") {
+        const n = Math.floor(num($("bitsAddVal").value, 0));
+        return { qty: n, ok: n >= 1, cat: "bits", base: (n / 100) * num(prices.bitsPer100), priceTx: `${fmtDur(num(prices.bitsPer100))} cada 100 bits`, qtyTx: `${n.toLocaleString("es-MX")} bits` };
+      }
+      const v = pesosInput();
+      return { qty: v, ok: v > 0, cat: "donationMxn", base: (v / 20) * num(prices.donationMxn), priceTx: `${fmtDur(num(prices.donationMxn))} cada 20 MXN`, qtyTx: `${fmtPesos(v)} MXN` };
+    }
+    function withTime(c) {
+      const m = mult(c.cat);
+      const sec = c.base > 0 ? Math.ceil(c.base * m - 1e-9) : 0;     // redondeo hacia arriba
+      return { ...c, m, sec };
+    }
+    const CONV_EL = { subs: "subsConv", bits: "bitsConv", pesos: "pesosConv" };
+    function renderConv(kind) {
+      const c = withTime(convTime(kind));
+      $(CONV_EL[kind]).innerHTML = !c.ok ? "" : c.sec <= 0 ? "El precio está en 0 en Precios: no suma tiempo."
+        : `Agregar al timer: <b>${esc(fmtPop(c.sec * 1000))}</b>` + (c.m > 1 ? ` (con multiplicador ${esc(fLabel(c.m))})` : "");
+    }
+    const refreshConv = () => ["subs", "bits", "pesos"].forEach(renderConv);
+    ["subsVal", "subsTier", "bitsAddVal", "pesosVal"].forEach((id) => $(id).addEventListener("input", refreshConv));
+    $("subsTier").addEventListener("change", refreshConv);
+    setInterval(refreshConv, 1000);               // por si el multiplicador empieza o termina solo
+    refreshConv();
+
+    async function addToTimer(kind, btn, flashId) {
+      const c = withTime(convTime(kind));
+      if (!c.ok) { flash(flashId, kind === "subs" ? "Escribe cuántas subs (1 a 1000)." : kind === "bits" ? "Escribe cuántos bits." : "Escribe el monto en pesos."); return; }
+      if (c.sec <= 0) { flash(flashId, "El precio está en 0 en Precios: no hay tiempo que sumar."); return; }
+      const totalTx = kind === "subs" ? "Subs acumuladas" : kind === "bits" ? "Bits acumulados" : "Pesos acumulados";
+      if (!confirm(`¿Agregar al timer ${c.qty === 1 && kind === "subs" ? "1 sub " + TIER_NAME[c.cat] : c.qtyTx}?\n\n` +
+        `= ${fmtPop(c.sec * 1000)} (${c.priceTx}${c.m > 1 ? ", con multiplicador " + fLabel(c.m) : ""}).\n` +
+        `También se suma a ${totalTx}.`)) return;
+      btn.disabled = true;
+      try {
+        try { await applyDelta(c.sec * 1000); }
+        catch (e) { flash(flashId, "No se pudo sumar el tiempo. No se cambió nada; intenta otra vez."); return; }
+        const tx = `${c.qtyTx} agregados al timer a mano` + (c.m > 1 ? " · " + fLabel(c.m) : "");
+        addHistory(c.m > 1 ? "manual-x2" : "manual", tx, c.sec * 1000);
+        // el conteo de su cuadro
+        let countOk = true;
+        if (kind === "subs") { const r = await runOp({ t: "add", d: c.qty }); countOk = !!(r && !r.failed); }
+        else if (kind === "bits") countOk = await bitsTx((t) => t + c.qty, null);
+        else countOk = await pesosTx((t) => t + c.qty, null);
+        if (!countOk) addHistory("nometa", `${c.qtyTx}: el tiempo sí, ${totalTx} NO`, null, `Firebase no guardó el conteo. Súmalo con + SUMAR en ${totalTx}.`);
+        // números que caen: uno por sub; bits y pesos, uno solo
+        if (kind === "subs" && c.qty > 1 && c.qty <= 50) {
+          const per = c.sec * 1000 / c.qty;
+          emitPops(Array.from({ length: c.qty }, (_, i) => ({ d: per, k: "manual", m: c.m, lab: `Sub ${TIER_NAME[c.cat]} a mano ${i + 1}/${c.qty}` })));
+        } else emitPops([{ d: c.sec * 1000, k: "manual", m: c.m, lab: kind === "subs" ? c.qtyTx + " a mano" : c.qtyTx }]);
+        flash(flashId, `Listo: ${fmtPop(c.sec * 1000)} al timer.`);
+        $(kind === "subs" ? "subsVal" : kind === "bits" ? "bitsAddVal" : "pesosVal").value = "";
+        refreshConv();
+      } finally { btn.disabled = false; }
+    }
+    $("btnSubsTimer").addEventListener("click", (e) => addToTimer("subs", e.currentTarget, "subsFlash"));
+    $("btnBitsTimer").addEventListener("click", (e) => addToTimer("bits", e.currentTarget, "bitsFlash"));
+    $("btnPesosTimer").addEventListener("click", (e) => addToTimer("pesos", e.currentTarget, "pesosFlash"));
 
     /* ---------------- multiplicador ---------------- */
     hooks.boost = () => {
@@ -2914,6 +3058,7 @@
       await tryW("registro de subs", () => update(ref(db, "meta/tally"), { updated: now() }));
       await tryW("lista de follows", async () => { const r = ref(db, "follows/_check"); await set(r, { t: now(), s: "chk" }); await set(r, null); });
       await tryW("eventos (bits y raids)", () => set(ref(db, "events/_check"), now()));
+      await tryW("pesos acumulados", () => update(ref(db, "pesos"), { updated: now() }));
       const el = $("rulesWarn");
       el.hidden = !bad.length;
       if (bad.length) el.innerHTML = `<b>Las reglas de Firebase están viejas.</b> No se puede guardar: <b>${esc(bad.join(", "))}</b>. ` +
