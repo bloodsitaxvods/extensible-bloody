@@ -244,6 +244,15 @@ try {
   ok(await until(() => recovered() === 150), "y queda anotado en el historial (150 en total)", recovered());
   ok(await until(() => pc.evaluate(() => document.getElementById("rulesWarn").hidden), 6000), "el aviso rojo desaparece");
 
+  console.log("\n6d) Reglas sin la pausa del tiempo total: también avisa");
+  const rulesNoPause = structuredClone(goodRules);
+  delete rulesNoPause.uptime.paused; delete rulesNoPause.uptime.pausedAt; delete rulesNoPause.uptime.adj;
+  const dBefore = fb.denials.length;
+  fb.rules = rulesNoPause;
+  ok(await until(() => pc.evaluate(() => !document.getElementById("rulesWarn").hidden && /pausa del tiempo total/.test(document.getElementById("rulesWarn").textContent)), 6000), "franja roja: falta publicar las reglas de la pausa");
+  fb.rules = goodRules; fb.denials.splice(dBefore);
+  ok(await until(() => pc.evaluate(() => document.getElementById("rulesWarn").hidden), 6000), "con las reglas nuevas se quita");
+
   console.log("\n6c) Todo queda en el historial");
   sendIrc(tagStr({ "display-name": "Chiquito", id: "raid-low-1", login: "chiquito", "msg-id": "raid", "msg-param-displayName": "Chiquito", "msg-param-viewerCount": 0, "room-id": "1", "tmi-sent-ts": ts(), "user-id": "r1" }) + " :tmi.twitch.tv USERNOTICE #bloodsitax");
   ok(await until(() => hist().some((h) => /Raid de Chiquito con 0 viewers/.test(h.text) && h.kind === "skip" && /menos del mínimo/.test(h.note))), "raid chico que no suma: queda anotado con el motivo");
@@ -327,6 +336,46 @@ try {
   ok(dialogs.some((d) => /Reiniciarlo a 00:00:00/.test(d.msg)), "pidió confirmación antes");
   await pc.click("#btnUpNow");
   ok(await until(() => Math.abs((db("uptime/start") || 0) - Date.now()) < 3000), "EMPEZÓ AHORA arranca desde ahora");
+  console.log("\n10b) Tiempo total: PAUSA, PLAY, RESTAR y SUMAR");
+  const upObs = async () => (await obs.textContent("#tmr0 .t-front .upt")).trim();
+  const toSec = (t) => t.split(":").reduce((a, x) => a * 60 + Number(x), 0);
+  await pc.fill("#upAdjH", "2"); await pc.click("#btnUpAdd");
+  ok(await until(async () => /^0?2:00:0\d$/.test(await upObs())), "+ SUMAR 2 h: queda en 02:00:0x (en OBS)", await upObs());
+  ok(dialogs.some((d) => /Sumarle 2 h/.test(d.msg) && /Quedará en 02:00:0\d/.test(d.msg)), "pide confirmación con el resultado");
+  ok(await until(async () => db("uptime/adj") === true && (await pc.textContent("#upStartLbl")).includes("ajustado")), "la etiqueta avisa que el inicio está ajustado");
+  await pc.click("#btnUpPause");
+  ok(await until(() => db("uptime/paused") === true), "PAUSA guardada");
+  ok(await until(async () => (await pc.textContent("#upRunText")) === "EN PAUSA"), "el panel dice EN PAUSA");
+  ok(await until(async () => (await phone.textContent("#upRunText")) === "EN PAUSA"), "el celular también");
+  const frozen = await upObs();
+  await sleep(2500);
+  ok((await upObs()) === frozen, "en pausa OBS no avanza", [frozen, await upObs()]);
+  ok((await pc.textContent("#upClock")).trim() === frozen, "el reloj del panel tampoco");
+  await pc.fill("#upAdjM", "30"); await pc.click("#btnUpSub");
+  ok(await until(async () => toSec(await upObs()) === toSec(frozen) - 1800), "- RESTAR 30 min en pausa: baja exacto 30 min", [frozen, await upObs()]);
+  ok(db("uptime/paused") === true, "y sigue en pausa");
+  const beforePlay = toSec(await upObs());
+  await sleep(1500);
+  await pc.click("#btnUpPlay");
+  ok(await until(() => db("uptime/paused") === false), "PLAY: corre otra vez");
+  await sleep(2200);
+  const afterPlay = toSec(await upObs());
+  ok(afterPlay - beforePlay >= 1 && afterPlay - beforePlay <= 3, "sigue desde donde se quedó, sin saltar el tiempo de la pausa", [beforePlay, afterPlay]);
+  ok(await until(async () => (await pc.textContent("#upRunText")) === "CORRIENDO"), "el panel dice CORRIENDO");
+  await pc.fill("#upAdjH", "5"); await pc.click("#btnUpSub");
+  ok(dialogs.some((d) => /No baja de 00:00:00/.test(d.msg)), "restar más de lo que hay: avisa que no baja de 0");
+  ok(await until(async () => toSec(await upObs()) <= 2), "queda en 00:00:0x, nunca negativo", await upObs());
+  ok(db("uptime/start") <= Date.now() + 1000, "el inicio nunca queda en el futuro");
+  await pc.fill("#upAdjS", "90"); await pc.click("#btnUpAdd");
+  ok(await until(async () => toSec(await upObs()) >= 90 && toSec(await upObs()) <= 94), "+ SUMAR 90 seg");
+  ok(hist().some((h) => /Tiempo total en pausa/.test(h.text)) && hist().some((h) => /Tiempo total: restado 30 min/.test(h.text)) && hist().some((h) => /Tiempo total sigue corriendo/.test(h.text)), "todo queda en el historial");
+  await pc.fill("#upAdjS", ""); await pc.click("#btnUpSub");
+  ok(await until(async () => (await pc.textContent("#upFlash")).includes("Escribe cuánto")), "sin cantidad: avisa y no hace nada");
+  await pc.click("#btnUpPause");
+  await until(() => db("uptime/paused") === true);
+  await pc.click("#btnUpNow");
+  ok(await until(() => db("uptime/paused") !== true && !db("uptime/adj")), "EMPEZÓ AHORA quita la pausa y el ajuste");
+  ok(await until(async () => toSec(await upObs()) <= 2), "y arranca desde 0");
   await pc.click("#btnUpShow");
   ok(await until(() => obs.evaluate(() => getComputedStyle(document.getElementById("tmr0")).display === "none")), "OCULTAR lo quita de OBS");
 
@@ -686,7 +735,10 @@ try {
   for (const [p, info] of pageInfo) if (!p.isClosed() || info.name === "overlay OBS") ok(info.errors.length === 0, `sin errores de consola: ${info.name}`, info.errors.slice(0, 5));
 
   // capturas para revisar a ojo
+  await pc.click("#btnUpPause").catch(() => {});
+  await pc.fill("#upAdjM", "15");
   await pc.evaluate(() => document.querySelector(".up-block").scrollIntoView());
+  await sleep(800);
   await pc.screenshot({ path: path.join(HERE, "shot-panel-uptime.png") });
   await pc.fill("#pesosVal", "8.43"); await pc.fill("#bitsAddVal", "150"); await pc.fill("#subsVal", "3");
   await pc.evaluate(() => document.getElementById("subsBlock").scrollIntoView());

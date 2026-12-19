@@ -80,7 +80,10 @@ Con esto:
 En el panel del timer:
 1. **Precios**: revisa cuánto suma cada sub, bits, raid y donación. Dale **GUARDAR PRECIOS**.
 2. **Pon el tiempo exacto**: el tiempo con el que arranca el extensible. Antes de cambiarlo te pregunta "¿de X a Y?" y cuánto suma o quita, para que un dedazo no borre horas.
-3. **Tiempo total**: cuando empiece el extensible, **EMPEZÓ AHORA**. Si ya empezó antes, escribe la **fecha** y la **hora de inicio** (en hora de Perú) y dale **GUARDAR INICIO**: te dice en cuánto va a quedar antes de guardar. **REINICIAR A 0** lo deja en 00:00:00 detenido.
+3. **Tiempo total**: cuando empiece el extensible, **EMPEZÓ AHORA**.
+   - **PAUSA** lo congela en el panel y en OBS; **PLAY** sigue desde donde se quedó (no salta lo que duró la pausa).
+   - **Restar o sumar tiempo**: pon horas, minutos o segundos y dale **- RESTAR** o **+ SUMAR**. Te dice en cuánto va a quedar antes de hacerlo y nunca baja de 00:00:00. También funciona en pausa.
+   - Pausar, restar o sumar mueven la hora de inicio: el panel lo marca como "inicio ajustado por pausas o restas". **GUARDAR INICIO**, **EMPEZÓ AHORA** y **REINICIAR A 0** quitan la pausa y el ajuste. Si ya empezó antes, escribe la **fecha** y la **hora de inicio** (en hora de Perú) y dale **GUARDAR INICIO**: te dice en cuánto va a quedar antes de guardar. **REINICIAR A 0** lo deja en 00:00:00 detenido.
 4. **Mostrar u ocultar en OBS**: el tiempo total y el multiplicador tienen su botón **MOSTRAR EN OVERLAY** y un indicador **EN OBS / OCULTO EN OBS**. Lo que está oculto se ve tenue en la vista previa del panel (para que lo puedas acomodar) y no sale en OBS. El PLAY del multiplicador ya no lo muestra solo.
 
 ### Quién escucha el chat
