@@ -347,6 +347,17 @@
   .up-inputs { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(130px, 1fr) auto; gap: 10px; align-items: end; margin-top: 14px; }
   .up-inputs .field label { font-size: 11px; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
   .up-inputs input { color-scheme: dark; font-size: 16px; }
+  .up-run { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .up-rbtn { min-width: 110px; }
+  .up-rbtn.on { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 14px rgba(255,79,184,.35); }
+  #upRunStatus.paused { color: var(--warn); }
+  #upRunStatus.paused .dot { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  .up-adj { display: grid; grid-template-columns: repeat(3, minmax(70px, 110px)) auto auto; gap: 10px; align-items: end; }
+  .up-adj .field label { font-size: 11px; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
+  .up-adj input { text-align: center; font-size: 18px; font-weight: 700; }
+  .minus-btn { color: var(--danger); background: transparent; }
+  .minus-btn:hover { border-color: var(--danger); background: rgba(255,77,109,.08); }
+  @media (max-width: 560px) { .up-adj { grid-template-columns: repeat(3, 1fr); } .up-adj > button { grid-column: span 3; } }
   .up-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
   .up-local { font-size: 12px; color: var(--accent-2); min-height: 15px; }
   @media (max-width: 560px) { .up-inputs { grid-template-columns: 1fr 1fr; } .up-inputs > button { grid-column: 1 / -1; } }
@@ -691,8 +702,22 @@
       <button class="fit primary" id="btnUpNow">EMPEZÓ AHORA</button>
       <button class="fit ghost danger" id="btnUpReset">REINICIAR A 0</button>
     </div>
+    <div class="sublabel" style="margin-top:18px;">Pausa</div>
+    <div class="up-run">
+      <button class="fit up-rbtn" id="btnUpPause" title="Congela el tiempo total en el panel y en OBS">PAUSA</button>
+      <button class="fit up-rbtn" id="btnUpPlay" title="Sigue contando desde donde se quedó">PLAY</button>
+      <span class="status" id="upRunStatus"><span class="dot"></span><span id="upRunText">CORRIENDO</span></span>
+    </div>
+    <div class="sublabel" style="margin-top:18px;">Restar o sumar tiempo</div>
+    <div class="up-adj">
+      <div class="field"><label for="upAdjH">Horas</label><input type="number" class="nospin" id="upAdjH" min="0" step="1" placeholder="0"></div>
+      <div class="field"><label for="upAdjM">Minutos</label><input type="number" class="nospin" id="upAdjM" min="0" step="1" placeholder="0"></div>
+      <div class="field"><label for="upAdjS">Segundos</label><input type="number" class="nospin" id="upAdjS" min="0" step="1" placeholder="0"></div>
+      <button class="fit minus-btn" id="btnUpSub">- RESTAR</button>
+      <button class="fit" id="btnUpAdd">+ SUMAR</button>
+    </div>
     <div class="flash" id="upFlash"></div>
-    <p class="hint">La fecha y la hora van en <b>hora de Perú</b> (UTC-5), así el panel muestra lo mismo en cualquier celular o PC. Si tu dispositivo está en otra hora, abajo del inicio te sale la equivalencia. REINICIAR A 0 deja el tiempo total en 00:00:00 detenido hasta que pongas un inicio.</p>
+    <p class="hint">La fecha y la hora van en <b>hora de Perú</b> (UTC-5), así el panel muestra lo mismo en cualquier celular o PC. Si tu dispositivo está en otra hora, abajo del inicio te sale la equivalencia. REINICIAR A 0 deja el tiempo total en 00:00:00 detenido hasta que pongas un inicio. <b>PAUSA</b> lo congela (en el panel y en OBS) y <b>PLAY</b> sigue desde donde se quedó. <b>- RESTAR</b> y <b>+ SUMAR</b> mueven el tiempo total sin bajar de 00:00:00; también funcionan en pausa.</p>
   </div>
 
   <!-- PRECIOS -->
@@ -1303,17 +1328,20 @@
   });
 
   /* ================= TIEMPO TOTAL DEL DIRECTO ================= */
-  // Cuenta hacia adelante desde el inicio guardado; no se pausa. Solo se muestra u oculta.
+  // Cuenta hacia adelante desde el inicio guardado. Se puede pausar: mientras está en pausa
+  // se congela en (pausedAt - start); al dar play el inicio se recorre lo que duró la pausa.
+  // Restar o sumar tiempo también recorre el inicio (adj = el inicio ya no es la hora real).
   // hideMain: esconde el timer principal en OBS (sigue corriendo y contando)
-  const uptimeRef = ref(db, "uptime");      // { start: ms, visible: bool, hideMain: bool }  se pone desde el panel
-  let uptime = { start: 0, visible: false, hideMain: false };
+  const uptimeRef = ref(db, "uptime");      // { start, visible, hideMain, paused, pausedAt, adj }  se pone desde el panel
+  let uptime = { start: 0, visible: false, hideMain: false, paused: false, pausedAt: 0, adj: false };
   onValue(uptimeRef, (snap) => {
     const v = snap.val() || {};
-    uptime = { start: num(v.start), visible: !!v.visible, hideMain: !!v.hideMain };
+    uptime = { start: num(v.start), visible: !!v.visible, hideMain: !!v.hideMain, paused: !!v.paused, pausedAt: num(v.pausedAt), adj: !!v.adj };
     tmr.classList.toggle("hide-main", uptime.hideMain);
     if (hooks.uptime) hooks.uptime();
   });
-  const uptimeMs = () => uptime.start > 0 ? Math.max(0, now() - uptime.start) : 0;
+  const uptimeRefTime = (u = uptime) => (u.paused && u.pausedAt > 0) ? u.pausedAt : now();   // hasta dónde cuenta
+  const uptimeMs = () => uptime.start > 0 ? Math.max(0, uptimeRefTime() - uptime.start) : 0;
   function fmtUp(ms) {
     const t = Math.floor(ms / 1000);
     const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
@@ -2247,7 +2275,7 @@
       setFollowStatus("escuchando (login " + fctx.modLogin + ")", "live");
       // la primera vez que se conectan los follows se importan los seguidores que ya tenía el canal
       if (metaLoaded && !(followsMeta && followsMeta.importedAt)) {
-        importFollowers().then((res) => addHistory("info", `Seguidores importados: ${res.total} (si dan unfollow y follow otra vez, no suman)`, null)).catch(() => {});
+        importFollowers().then((res) => { if (res) addHistory("info", `Seguidores importados: ${res.total} (si dan unfollow y follow otra vez, no suman)`, null); }).catch(() => {});
       }
       setTimeout(reconcileFollows, 5000);
     } else if (r.status === 429) {
@@ -2306,15 +2334,27 @@
 
   /* Importar: anota a los que ya siguen el canal (sin sumar). Los que siguieron DESPUÉS del inicio
      del extensible no se tocan: esos los cuenta el aviso o la revisión. */
-  async function importFollowers(progress) {
+  /* La importación escribe en /followsImp (lista aparte), NUNCA en /follows: así no puede pisar
+     un follow que se acaba de contar. Y solo una copia importa a la vez (candado de 3 min). */
+  const followsImpRef = ref(db, "followsImp");          // { userId: { t, fa } }  ya seguían antes del extensible
+  async function importLock() {
+    try {
+      const r = await runTransaction(ref(db, "followsMeta/importing"), (cur) => (cur && now() - num(cur) < 180000) ? undefined : now());
+      return r.committed;
+    } catch (e) { return false; }
+  }
+  async function importFollowers(progress, manual) {
     if (importing) throw new Error("ya se está importando");
     if (!cfg.clientId || !cfg.token) throw new Error("primero autoriza los follows");
+    if (!(await importLock())) { if (manual) throw new Error("otra copia está importando ahora mismo; espera un par de minutos"); return null; }
+    if (!manual && followsMeta && followsMeta.importedAt) { set(ref(db, "followsMeta/importing"), null).catch(() => {}); return null; }
     importing = true;
     try {
       const bid = await broadcasterId();
       const since = followSince() || now();             // la primera importación marca el inicio
       const have = new Set();
       (await get(ref(db, "follows"))).forEach((c) => { have.add(c.key); });
+      (await get(followsImpRef)).forEach((c) => { have.add(c.key); });
       let cursor = "", total = 0, added = 0, pending = {}, pages = 0;
       const flush = async () => { if (Object.keys(pending).length) { const p = pending; pending = {}; await update(ref(db), p); } };
       do {
@@ -2325,7 +2365,7 @@
           if (have.has(k)) continue;
           if (followSince() && fa >= followSince()) continue;   // siguió durante el extensible: no se marca
           have.add(k); added++;
-          pending["follows/" + k] = { t: now(), fa, s: "imp" };
+          pending["followsImp/" + k] = { t: now(), fa };
         }
         if (Object.keys(pending).length >= 500) await flush();
         if (progress) progress(total, num(d.total));
@@ -2334,20 +2374,27 @@
       await flush();
       await set(followsMetaRef, { importedAt: now(), since, total, added, by: whereLabel().slice(0, 80) });
       return { total, added };
-    } finally { importing = false; }
+    } finally { importing = false; set(ref(db, "followsMeta/importing"), null).catch(() => {}); }
   }
 
   // Reclama el follow en /follows/{userId}. Devuelve { ok } o { ok: false, why }.
+  const sameFollow = (a, b) => num(a) > 0 && num(b) > 0 && Math.abs(num(a) - num(b)) <= SAME_FOLLOW_MS;
   async function claimFollow(userId, fa, src) {
     let why = "";
     try {
+      // ¿ya seguía antes del extensible? (lista de importados, aparte)
+      const imp = (await get(ref(db, "followsImp/" + safeKey(userId)))).val();
       const res = await runTransaction(ref(db, "follows/" + safeKey(userId)), (cur) => {
         why = "";
         const r = recOf(cur);
         const mine = { t: now(), fa: fa || 0, s: src };
-        if (!r) return mine;
-        const same = fa > 0 && num(r.fa) > 0 && Math.abs(num(r.fa) - fa) <= SAME_FOLLOW_MS;
-        if (r.s === "imp" && same) return { ...mine, was: "imp" };   // la importación se le adelantó al aviso
+        if (!r) {
+          // importado: solo suma si es EL MISMO follow (la importación se le adelantó al aviso)
+          if (imp && !sameFollow(imp.fa, fa)) { why = "seguia"; return; }
+          return imp ? { ...mine, was: "imp" } : mine;
+        }
+        const same = sameFollow(r.fa, fa);
+        if (r.s === "imp" && same) return { ...mine, was: "imp" };   // importados de la versión anterior
         why = same ? "dup" : (r.s === "imp" || r.s === "old") ? "seguia" : "refollow";
         return;
       });
@@ -2397,6 +2444,8 @@
           if (started - fa < FOLLOW_GRACE_MS) continue;          // muy reciente: que llegue su aviso
           const known = (await get(ref(db, "follows/" + safeKey(f.user_id)))).val();
           if (known != null) continue;
+          const imp = (await get(ref(db, "followsImp/" + safeKey(f.user_id)))).val();
+          if (imp && !sameFollow(imp.fa, fa)) continue;          // ya seguía y volvió a seguir: no suma
           await countFollow(f.user_id, f.user_name || f.user_login || "alguien", fa, "rev");
         }
         cursor = (d.pagination && d.pagination.cursor) || "";
@@ -2544,7 +2593,14 @@
       setVis("upVis", uptime.visible, "EN OBS", "OCULTO EN OBS");
       $("btnMainShow").classList.toggle("on", uptime.hideMain);
       $("btnMainShow").textContent = uptime.hideMain ? "MOSTRAR TIMER EN OVERLAY" : "OCULTAR TIMER DEL OVERLAY";
-      $("upStartLbl").textContent = uptime.start > 0 ? peLabel(uptime.start) + " (hora Perú)" : "Sin definir: el tiempo total está en 0";
+      $("upStartLbl").textContent = uptime.start > 0
+        ? peLabel(uptime.start) + " (hora Perú)" + (uptime.adj ? " · inicio ajustado por pausas o restas" : "")
+        : "Sin definir: el tiempo total está en 0";
+      $("btnUpPause").classList.toggle("on", uptime.start > 0 && uptime.paused);
+      $("btnUpPlay").classList.toggle("on", uptime.start > 0 && !uptime.paused);
+      $("upRunStatus").classList.toggle("live", uptime.start > 0 && !uptime.paused);
+      $("upRunStatus").classList.toggle("paused", uptime.start > 0 && uptime.paused);
+      $("upRunText").textContent = !(uptime.start > 0) ? "SIN INICIO" : uptime.paused ? "EN PAUSA" : "CORRIENDO";
       // si el dispositivo no está en hora de Perú, muestra la equivalencia en su hora
       const localOff = new Date(uptime.start || Date.now()).getTimezoneOffset();
       $("upLocalLbl").textContent = uptime.start > 0 && localOff !== 300
@@ -2557,7 +2613,7 @@
     $("btnMainShow").addEventListener("click", () => update(uptimeRef, { hideMain: !uptime.hideMain }));
     async function saveUpStart(ms, histText, okMsg) {
       try {
-        await update(uptimeRef, { start: ms });
+        await update(uptimeRef, { start: ms, paused: false, pausedAt: null, adj: false });
         upFormDirty = false; fillUpForm();
         addHistory("manual", histText, null);
         flash("upFlash", okMsg);
@@ -2583,6 +2639,66 @@
       if (!confirm(`Inicio: ${peLabel(ms)} (hora Perú).\nEl tiempo total quedará en ${fmtUp(now() - ms)}.\n¿Guardar?`)) return;
       saveUpStart(ms, "Inicio del extensible cambiado a " + peLabel(ms) + " (hora Perú)", "Inicio guardado.");
     });
+
+    /* ---------------- tiempo total: pausa, play, restar y sumar ----------------
+       Todo con transacción: si los dos paneles aprietan a la vez, no se pisan. */
+    const permMsg = (e) => isPerm(e) ? "Firebase no lo dejó guardar: publica las reglas nuevas (database.rules.json)." : "No se pudo guardar. Revisa tu conexión.";
+    async function upTx(fn) {
+      let out = null;
+      await runTransaction(uptimeRef, (cur) => {
+        const c = (cur && typeof cur === "object") ? cur : {};
+        const u = { start: num(c.start), visible: !!c.visible, hideMain: !!c.hideMain, paused: !!c.paused, pausedAt: num(c.pausedAt), adj: !!c.adj };
+        out = fn(u);
+        if (!out) return;                           // nada que cambiar
+        const next = { start: out.start, visible: u.visible, hideMain: u.hideMain, paused: !!out.paused, adj: !!out.adj };
+        if (out.paused) next.pausedAt = out.pausedAt;
+        return next;
+      });
+      return out;
+    }
+    $("btnUpPause").addEventListener("click", async () => {
+      if (!(uptime.start > 0)) { flash("upFlash", "Primero pon un inicio (EMPEZÓ AHORA o GUARDAR INICIO)."); return; }
+      if (uptime.paused) { flash("upFlash", "Ya está en pausa."); return; }
+      try {
+        const r = await upTx((u) => (u.start > 0 && !u.paused) ? { ...u, paused: true, pausedAt: Math.max(u.start, now()), adj: true } : null);
+        if (r) { addHistory("manual", `Tiempo total en pausa (${fmtUp(r.pausedAt - r.start)})`, null); flash("upFlash", "Tiempo total en pausa."); }
+      } catch (e) { flash("upFlash", permMsg(e)); }
+    });
+    $("btnUpPlay").addEventListener("click", async () => {
+      if (!(uptime.start > 0)) { flash("upFlash", "Primero pon un inicio (EMPEZÓ AHORA o GUARDAR INICIO)."); return; }
+      if (!uptime.paused) { flash("upFlash", "Ya está corriendo."); return; }
+      try {
+        // el inicio se recorre lo que duró la pausa: sigue exactamente desde donde se quedó
+        const r = await upTx((u) => (u.start > 0 && u.paused) ? { ...u, start: Math.min(now(), u.start + Math.max(0, now() - u.pausedAt)), paused: false, adj: true } : null);
+        if (r) { addHistory("manual", `Tiempo total sigue corriendo (desde ${fmtUp(now() - r.start)})`, null); flash("upFlash", "Tiempo total corriendo otra vez."); }
+      } catch (e) { flash("upFlash", permMsg(e)); }
+    });
+    const upAdjMs = () => (Math.max(0, Math.floor(num($("upAdjH").value))) * 3600 + Math.max(0, Math.floor(num($("upAdjM").value))) * 60 + Math.max(0, Math.floor(num($("upAdjS").value)))) * 1000;
+    async function upAdjust(sign) {
+      if (!(uptime.start > 0)) { flash("upFlash", "Primero pon un inicio (EMPEZÓ AHORA o GUARDAR INICIO)."); return; }
+      const ms = upAdjMs();
+      if (!ms) { flash("upFlash", "Escribe cuánto tiempo " + (sign < 0 ? "restar." : "sumar.")); return; }
+      const before = uptimeMs();
+      const after = sign < 0 ? Math.max(0, before - ms) : before + ms;
+      if (!confirm(`El tiempo total va en ${fmtUp(before)}.\n¿${sign < 0 ? "Restarle" : "Sumarle"} ${fmtDur(ms / 1000)}?\nQuedará en ${fmtUp(after)}.` + (sign < 0 && before - ms < 0 ? "\n\n(No baja de 00:00:00.)" : ""))) return;
+      try {
+        const r = await upTx((u) => {
+          if (!(u.start > 0)) return null;
+          const ref0 = uptimeRefTime(u);
+          // restar = el inicio se mueve hacia adelante (sin pasar de "ahora"); sumar = hacia atrás
+          const start = sign < 0 ? Math.min(ref0, u.start + ms) : u.start - ms;
+          return { ...u, start, adj: true };
+        });
+        if (!r) { flash("upFlash", "No hay inicio guardado."); return; }
+        const real = Math.max(0, uptimeRefTime(r) - r.start);
+        addHistory("manual", `Tiempo total: ${sign < 0 ? "restado" : "sumado"} ${fmtDur(Math.abs(real - before) / 1000)} (quedó en ${fmtUp(real)})`, null);
+        ["upAdjH", "upAdjM", "upAdjS"].forEach((id) => { $(id).value = ""; });
+        upFormDirty = false;
+        flash("upFlash", `Listo: el tiempo total quedó en ${fmtUp(real)}.`);
+      } catch (e) { flash("upFlash", permMsg(e)); }
+    }
+    $("btnUpSub").addEventListener("click", () => upAdjust(-1));
+    $("btnUpAdd").addEventListener("click", () => upAdjust(1));
 
     /* ---------------- link para OBS ---------------- */
     const KEY_LS = "bs_overlay_key";
@@ -3038,7 +3154,7 @@
       const btn = $("btnImportFol");
       btn.disabled = true;
       try {
-        const res = await importFollowers((n, tot) => { $("importInfo").textContent = `Importando... ${n}${tot ? " de " + tot : ""}`; });
+        const res = await importFollowers((n, tot) => { $("importInfo").textContent = `Importando... ${n}${tot ? " de " + tot : ""}`; }, true);
         addHistory("info", `Seguidores importados: ${res.total} (${res.added} nuevos en la lista)`, null);
         hooks.followsMeta();
       } catch (e) {
@@ -3057,8 +3173,10 @@
       await tryW("total de bits", () => update(bitsRef, { updated: now() }));
       await tryW("registro de subs", () => update(ref(db, "meta/tally"), { updated: now() }));
       await tryW("lista de follows", async () => { const r = ref(db, "follows/_check"); await set(r, { t: now(), s: "chk" }); await set(r, null); });
+      await tryW("seguidores importados", async () => { const r = ref(db, "followsImp/_check"); await set(r, { t: now(), fa: 0 }); await set(r, null); });
       await tryW("eventos (bits y raids)", () => set(ref(db, "events/_check"), now()));
       await tryW("pesos acumulados", () => update(ref(db, "pesos"), { updated: now() }));
+      await tryW("pausa del tiempo total", () => update(uptimeRef, { adj: !!uptime.adj }));
       const el = $("rulesWarn");
       el.hidden = !bad.length;
       if (bad.length) el.innerHTML = `<b>Las reglas de Firebase están viejas.</b> No se puede guardar: <b>${esc(bad.join(", "))}</b>. ` +

@@ -244,6 +244,15 @@ try {
   ok(await until(() => recovered() === 150), "y queda anotado en el historial (150 en total)", recovered());
   ok(await until(() => pc.evaluate(() => document.getElementById("rulesWarn").hidden), 6000), "el aviso rojo desaparece");
 
+  console.log("\n6d) Reglas sin la pausa del tiempo total: también avisa");
+  const rulesNoPause = structuredClone(goodRules);
+  delete rulesNoPause.uptime.paused; delete rulesNoPause.uptime.pausedAt; delete rulesNoPause.uptime.adj;
+  const dBefore = fb.denials.length;
+  fb.rules = rulesNoPause;
+  ok(await until(() => pc.evaluate(() => !document.getElementById("rulesWarn").hidden && /pausa del tiempo total/.test(document.getElementById("rulesWarn").textContent)), 6000), "franja roja: falta publicar las reglas de la pausa");
+  fb.rules = goodRules; fb.denials.splice(dBefore);
+  ok(await until(() => pc.evaluate(() => document.getElementById("rulesWarn").hidden), 6000), "con las reglas nuevas se quita");
+
   console.log("\n6c) Todo queda en el historial");
   sendIrc(tagStr({ "display-name": "Chiquito", id: "raid-low-1", login: "chiquito", "msg-id": "raid", "msg-param-displayName": "Chiquito", "msg-param-viewerCount": 0, "room-id": "1", "tmi-sent-ts": ts(), "user-id": "r1" }) + " :tmi.twitch.tv USERNOTICE #bloodsitax");
   ok(await until(() => hist().some((h) => /Raid de Chiquito con 0 viewers/.test(h.text) && h.kind === "skip" && /menos del mínimo/.test(h.note))), "raid chico que no suma: queda anotado con el motivo");
@@ -327,6 +336,46 @@ try {
   ok(dialogs.some((d) => /Reiniciarlo a 00:00:00/.test(d.msg)), "pidió confirmación antes");
   await pc.click("#btnUpNow");
   ok(await until(() => Math.abs((db("uptime/start") || 0) - Date.now()) < 3000), "EMPEZÓ AHORA arranca desde ahora");
+  console.log("\n10b) Tiempo total: PAUSA, PLAY, RESTAR y SUMAR");
+  const upObs = async () => (await obs.textContent("#tmr0 .t-front .upt")).trim();
+  const toSec = (t) => t.split(":").reduce((a, x) => a * 60 + Number(x), 0);
+  await pc.fill("#upAdjH", "2"); await pc.click("#btnUpAdd");
+  ok(await until(async () => /^0?2:00:0\d$/.test(await upObs())), "+ SUMAR 2 h: queda en 02:00:0x (en OBS)", await upObs());
+  ok(dialogs.some((d) => /Sumarle 2 h/.test(d.msg) && /Quedará en 02:00:0\d/.test(d.msg)), "pide confirmación con el resultado");
+  ok(await until(async () => db("uptime/adj") === true && (await pc.textContent("#upStartLbl")).includes("ajustado")), "la etiqueta avisa que el inicio está ajustado");
+  await pc.click("#btnUpPause");
+  ok(await until(() => db("uptime/paused") === true), "PAUSA guardada");
+  ok(await until(async () => (await pc.textContent("#upRunText")) === "EN PAUSA"), "el panel dice EN PAUSA");
+  ok(await until(async () => (await phone.textContent("#upRunText")) === "EN PAUSA"), "el celular también");
+  const frozen = await upObs();
+  await sleep(2500);
+  ok((await upObs()) === frozen, "en pausa OBS no avanza", [frozen, await upObs()]);
+  ok((await pc.textContent("#upClock")).trim() === frozen, "el reloj del panel tampoco");
+  await pc.fill("#upAdjM", "30"); await pc.click("#btnUpSub");
+  ok(await until(async () => toSec(await upObs()) === toSec(frozen) - 1800), "- RESTAR 30 min en pausa: baja exacto 30 min", [frozen, await upObs()]);
+  ok(db("uptime/paused") === true, "y sigue en pausa");
+  const beforePlay = toSec(await upObs());
+  await sleep(1500);
+  await pc.click("#btnUpPlay");
+  ok(await until(() => db("uptime/paused") === false), "PLAY: corre otra vez");
+  await sleep(2200);
+  const afterPlay = toSec(await upObs());
+  ok(afterPlay - beforePlay >= 1 && afterPlay - beforePlay <= 3, "sigue desde donde se quedó, sin saltar el tiempo de la pausa", [beforePlay, afterPlay]);
+  ok(await until(async () => (await pc.textContent("#upRunText")) === "CORRIENDO"), "el panel dice CORRIENDO");
+  await pc.fill("#upAdjH", "5"); await pc.click("#btnUpSub");
+  ok(dialogs.some((d) => /No baja de 00:00:00/.test(d.msg)), "restar más de lo que hay: avisa que no baja de 0");
+  ok(await until(async () => toSec(await upObs()) <= 2), "queda en 00:00:0x, nunca negativo", await upObs());
+  ok(db("uptime/start") <= Date.now() + 1000, "el inicio nunca queda en el futuro");
+  await pc.fill("#upAdjS", "90"); await pc.click("#btnUpAdd");
+  ok(await until(async () => toSec(await upObs()) >= 90 && toSec(await upObs()) <= 94), "+ SUMAR 90 seg");
+  ok(hist().some((h) => /Tiempo total en pausa/.test(h.text)) && hist().some((h) => /Tiempo total: restado 30 min/.test(h.text)) && hist().some((h) => /Tiempo total sigue corriendo/.test(h.text)), "todo queda en el historial");
+  await pc.fill("#upAdjS", ""); await pc.click("#btnUpSub");
+  ok(await until(async () => (await pc.textContent("#upFlash")).includes("Escribe cuánto")), "sin cantidad: avisa y no hace nada");
+  await pc.click("#btnUpPause");
+  await until(() => db("uptime/paused") === true);
+  await pc.click("#btnUpNow");
+  ok(await until(() => db("uptime/paused") !== true && !db("uptime/adj")), "EMPEZÓ AHORA quita la pausa y el ajuste");
+  ok(await until(async () => toSec(await upObs()) <= 2), "y arranca desde 0");
   await pc.click("#btnUpShow");
   ok(await until(() => obs.evaluate(() => getComputedStyle(document.getElementById("tmr0")).display === "none")), "OCULTAR lo quita de OBS");
 
@@ -345,7 +394,8 @@ try {
   ok(await until(() => db("config/clientId") === "cid123"), "client id guardado");
   fb.adminWrite("config/token", "tok123");     // como si volviera de autorizar en Twitch
   ok(await until(() => db("followsMeta/importedAt")), "al conectar follows importa solos los seguidores actuales");
-  ok(db("follows/111/s") === "imp" && db("follows/222/s") === "imp" && db("follows/666/s") === "imp", "111, 222 y 666 quedan como 'ya seguían' (importados)", [db("follows/111"), db("follows/666")]);
+  ok(db("followsImp/111") && db("followsImp/222") && db("followsImp/666"), "111, 222 y 666 quedan como 'ya seguían' (en la lista aparte de importados)", [db("followsImp/111"), db("followsImp/666")]);
+  ok(db("follows/111") == null && db("follows/666") == null, "la importación no escribe en la lista de follows contados");
   ok(Math.abs(db("followsMeta/since") - Date.now()) < 10000, "se guarda desde cuándo cuenta el extensible");
   ok(await until(() => eventsub.size > 0), "una copia escucha follows por EventSub");
   ok(await until(() => db("followLeader/where") === "Overlay OBS"), "escucha los follows el overlay de OBS", db("followLeader"));
@@ -407,16 +457,42 @@ try {
   addFollower("999", "MitadStream", f999);
   addFollower("444", "", Date.now() - 3 * YEAR);           // uno viejo que faltaba en la lista
   await pc.click("#btnImportFol");
-  ok(await until(() => db("follows/444")), "IMPORTAR agrega a los viejos que faltaban");
-  ok(db("follows/999") == null || db("follows/999/s") !== "imp", "pero NO marca a quien siguió durante el extensible", db("follows/999"));
+  ok(await until(() => db("followsImp/444")), "IMPORTAR agrega a los viejos que faltaban");
+  ok(db("followsImp/999") == null, "pero NO marca a quien siguió durante el extensible", db("followsImp/999"));
   followEvent("999", "MitadStream", f999);
   ok(await until(() => fhist("MitadStream").some((h) => h.kind === "auto")), "su aviso llega y sí suma");
   await sleep(3500);
   ok(fhist("MitadStream").length === 1, "una sola vez");
 
+  console.log("   k) importar DESPUÉS de contar un follow no lo pisa (el error que contaba doble)");
+  const recJusto = JSON.stringify(db("follows/666"));
+  await pc.click("#btnImportFol");
+  ok(await until(async () => (await pc.textContent("#importInfo")).includes("seguidores")), "importación terminada");
+  await sleep(800);
+  ok(JSON.stringify(db("follows/666")) === recJusto, "el follow ya contado de Justo sigue intacto", [recJusto, db("follows/666")]);
+  followEvent("666", "Justo", fJusto);
+  await sleep(1500);
+  ok(fhist("Justo").filter((h) => h.kind === "auto").length === 1, "y si Twitch repite el aviso, NO se cuenta dos veces");
+
+  console.log("   l) dos importaciones a la vez: la segunda espera");
+  const lockRes = await Promise.all([
+    pc.evaluate(() => window.__fb("cas", "followsMeta/importing", null, Date.now())),
+    phone.evaluate(() => window.__fb("cas", "followsMeta/importing", null, Date.now())),
+  ]);
+  ok(lockRes.filter((r) => r && r.ok).length === 1, "solo una copia consigue el candado de importar", lockRes);
+  await pc.evaluate(() => window.__fb("set", "followsMeta/importing", null));
+
+  console.log("   m) importados con el formato anterior siguen sirviendo");
+  const fOld = Date.now() - 3000;
+  fb.adminWrite("follows/1010", { t: Date.now(), fa: Math.floor(fOld / 1000) * 1000, s: "imp" });
+  followEvent("1010", "FormatoViejo", fOld);
+  ok(await until(() => fhist("FormatoViejo").some((h) => h.kind === "auto")), "mismo follow con formato viejo: suma");
+  followEvent("1010", "FormatoViejo", Date.now());
+  ok(await until(() => fhist("FormatoViejo").some((h) => h.kind === "skip")), "y un refollow después no suma");
+
   console.log("   j) total");
-  // suman: Justo, Nuevo, SinAviso, Normal, Tardado, MitadStream = 6 x 15 s
-  ok(fdelta() === 6 * 15000, "en total sumaron exactamente 6 follows (90 s)", fdelta() / 1000);
+  // suman: Justo, Nuevo, SinAviso, Normal, Tardado, MitadStream, FormatoViejo = 7 x 15 s
+  ok(fdelta() === 7 * 15000, "en total sumaron exactamente 7 follows (105 s)", fdelta() / 1000);
   ok(await until(async () => (await pc.textContent("#importInfo")).includes("seguidores")), "el panel muestra la última importación");
 
   console.log("\n12) Botones manuales: sub manual suma tiempo y +1 a subs acumuladas");
@@ -686,7 +762,10 @@ try {
   for (const [p, info] of pageInfo) if (!p.isClosed() || info.name === "overlay OBS") ok(info.errors.length === 0, `sin errores de consola: ${info.name}`, info.errors.slice(0, 5));
 
   // capturas para revisar a ojo
+  await pc.click("#btnUpPause").catch(() => {});
+  await pc.fill("#upAdjM", "15");
   await pc.evaluate(() => document.querySelector(".up-block").scrollIntoView());
+  await sleep(800);
   await pc.screenshot({ path: path.join(HERE, "shot-panel-uptime.png") });
   await pc.fill("#pesosVal", "8.43"); await pc.fill("#bitsAddVal", "150"); await pc.fill("#subsVal", "3");
   await pc.evaluate(() => document.getElementById("subsBlock").scrollIntoView());
