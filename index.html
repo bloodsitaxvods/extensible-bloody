@@ -2275,7 +2275,7 @@
       setFollowStatus("escuchando (login " + fctx.modLogin + ")", "live");
       // la primera vez que se conectan los follows se importan los seguidores que ya tenía el canal
       if (metaLoaded && !(followsMeta && followsMeta.importedAt)) {
-        importFollowers().then((res) => addHistory("info", `Seguidores importados: ${res.total} (si dan unfollow y follow otra vez, no suman)`, null)).catch(() => {});
+        importFollowers().then((res) => { if (res) addHistory("info", `Seguidores importados: ${res.total} (si dan unfollow y follow otra vez, no suman)`, null); }).catch(() => {});
       }
       setTimeout(reconcileFollows, 5000);
     } else if (r.status === 429) {
@@ -2334,15 +2334,27 @@
 
   /* Importar: anota a los que ya siguen el canal (sin sumar). Los que siguieron DESPUÉS del inicio
      del extensible no se tocan: esos los cuenta el aviso o la revisión. */
-  async function importFollowers(progress) {
+  /* La importación escribe en /followsImp (lista aparte), NUNCA en /follows: así no puede pisar
+     un follow que se acaba de contar. Y solo una copia importa a la vez (candado de 3 min). */
+  const followsImpRef = ref(db, "followsImp");          // { userId: { t, fa } }  ya seguían antes del extensible
+  async function importLock() {
+    try {
+      const r = await runTransaction(ref(db, "followsMeta/importing"), (cur) => (cur && now() - num(cur) < 180000) ? undefined : now());
+      return r.committed;
+    } catch (e) { return false; }
+  }
+  async function importFollowers(progress, manual) {
     if (importing) throw new Error("ya se está importando");
     if (!cfg.clientId || !cfg.token) throw new Error("primero autoriza los follows");
+    if (!(await importLock())) { if (manual) throw new Error("otra copia está importando ahora mismo; espera un par de minutos"); return null; }
+    if (!manual && followsMeta && followsMeta.importedAt) { set(ref(db, "followsMeta/importing"), null).catch(() => {}); return null; }
     importing = true;
     try {
       const bid = await broadcasterId();
       const since = followSince() || now();             // la primera importación marca el inicio
       const have = new Set();
       (await get(ref(db, "follows"))).forEach((c) => { have.add(c.key); });
+      (await get(followsImpRef)).forEach((c) => { have.add(c.key); });
       let cursor = "", total = 0, added = 0, pending = {}, pages = 0;
       const flush = async () => { if (Object.keys(pending).length) { const p = pending; pending = {}; await update(ref(db), p); } };
       do {
@@ -2353,7 +2365,7 @@
           if (have.has(k)) continue;
           if (followSince() && fa >= followSince()) continue;   // siguió durante el extensible: no se marca
           have.add(k); added++;
-          pending["follows/" + k] = { t: now(), fa, s: "imp" };
+          pending["followsImp/" + k] = { t: now(), fa };
         }
         if (Object.keys(pending).length >= 500) await flush();
         if (progress) progress(total, num(d.total));
@@ -2362,20 +2374,27 @@
       await flush();
       await set(followsMetaRef, { importedAt: now(), since, total, added, by: whereLabel().slice(0, 80) });
       return { total, added };
-    } finally { importing = false; }
+    } finally { importing = false; set(ref(db, "followsMeta/importing"), null).catch(() => {}); }
   }
 
   // Reclama el follow en /follows/{userId}. Devuelve { ok } o { ok: false, why }.
+  const sameFollow = (a, b) => num(a) > 0 && num(b) > 0 && Math.abs(num(a) - num(b)) <= SAME_FOLLOW_MS;
   async function claimFollow(userId, fa, src) {
     let why = "";
     try {
+      // ¿ya seguía antes del extensible? (lista de importados, aparte)
+      const imp = (await get(ref(db, "followsImp/" + safeKey(userId)))).val();
       const res = await runTransaction(ref(db, "follows/" + safeKey(userId)), (cur) => {
         why = "";
         const r = recOf(cur);
         const mine = { t: now(), fa: fa || 0, s: src };
-        if (!r) return mine;
-        const same = fa > 0 && num(r.fa) > 0 && Math.abs(num(r.fa) - fa) <= SAME_FOLLOW_MS;
-        if (r.s === "imp" && same) return { ...mine, was: "imp" };   // la importación se le adelantó al aviso
+        if (!r) {
+          // importado: solo suma si es EL MISMO follow (la importación se le adelantó al aviso)
+          if (imp && !sameFollow(imp.fa, fa)) { why = "seguia"; return; }
+          return imp ? { ...mine, was: "imp" } : mine;
+        }
+        const same = sameFollow(r.fa, fa);
+        if (r.s === "imp" && same) return { ...mine, was: "imp" };   // importados de la versión anterior
         why = same ? "dup" : (r.s === "imp" || r.s === "old") ? "seguia" : "refollow";
         return;
       });
@@ -2425,6 +2444,8 @@
           if (started - fa < FOLLOW_GRACE_MS) continue;          // muy reciente: que llegue su aviso
           const known = (await get(ref(db, "follows/" + safeKey(f.user_id)))).val();
           if (known != null) continue;
+          const imp = (await get(ref(db, "followsImp/" + safeKey(f.user_id)))).val();
+          if (imp && !sameFollow(imp.fa, fa)) continue;          // ya seguía y volvió a seguir: no suma
           await countFollow(f.user_id, f.user_name || f.user_login || "alguien", fa, "rev");
         }
         cursor = (d.pagination && d.pagination.cursor) || "";
@@ -3133,7 +3154,7 @@
       const btn = $("btnImportFol");
       btn.disabled = true;
       try {
-        const res = await importFollowers((n, tot) => { $("importInfo").textContent = `Importando... ${n}${tot ? " de " + tot : ""}`; });
+        const res = await importFollowers((n, tot) => { $("importInfo").textContent = `Importando... ${n}${tot ? " de " + tot : ""}`; }, true);
         addHistory("info", `Seguidores importados: ${res.total} (${res.added} nuevos en la lista)`, null);
         hooks.followsMeta();
       } catch (e) {
@@ -3152,6 +3173,7 @@
       await tryW("total de bits", () => update(bitsRef, { updated: now() }));
       await tryW("registro de subs", () => update(ref(db, "meta/tally"), { updated: now() }));
       await tryW("lista de follows", async () => { const r = ref(db, "follows/_check"); await set(r, { t: now(), s: "chk" }); await set(r, null); });
+      await tryW("seguidores importados", async () => { const r = ref(db, "followsImp/_check"); await set(r, { t: now(), fa: 0 }); await set(r, null); });
       await tryW("eventos (bits y raids)", () => set(ref(db, "events/_check"), now()));
       await tryW("pesos acumulados", () => update(ref(db, "pesos"), { updated: now() }));
       await tryW("pausa del tiempo total", () => update(uptimeRef, { adj: !!uptime.adj }));
