@@ -71,6 +71,15 @@
       "hideMain": {
         ".validate": "newData.isBoolean()"
       },
+      "paused": {
+        ".validate": "newData.isBoolean()"
+      },
+      "pausedAt": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now + 120000"
+      },
+      "adj": {
+        ".validate": "newData.isBoolean()"
+      },
       "$other": {
         ".validate": false
       }
