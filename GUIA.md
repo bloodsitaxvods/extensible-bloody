@@ -5,6 +5,7 @@
 | Archivo | Qué es |
 |---|---|
 | `index.html` | Panel del **timer** y su overlay. **Es el que cuenta todo**: subs, bits, follows y raids. Cada sub suma tiempo (con multiplicador) y +1 a **Subs acumuladas** (sin multiplicador). |
+| `estadisticas.html` | **Estadísticas** del extensible (solo lectura). Se abre con el botón **Estadísticas** del panel. |
 | `database.rules.json` | Reglas de seguridad de Firebase. |
 
 Todo se controla desde **un solo panel** (`index.html`).
@@ -184,6 +185,18 @@ Cada evento que llega queda anotado aunque no sume: raids apagados o con menos d
 ### Lluvias de bits
 
 Los cheers que llegan casi al mismo tiempo se juntan en una sola escritura, así que no se pierden. Si Firebase no pudiera guardar después de muchos intentos, queda un aviso naranja **NO SE CONTÓ** en el historial para sumarlo a mano.
+
+### Estadísticas
+
+Botón **Estadísticas** arriba del panel (junto a **Salir**): abre en otra pestaña todo lo que pasó, sacado del historial y de los recuadros de subs, bits y pesos.
+
+- Arriba: tiempo total del directo, lo sumado al timer (automático y manual), cuánto corrió el timer, cuánto estuvo en pausa y si ya llegó a 0.
+- Tarjetas de subs (por tier, propias, regaladas, con multiplicador), bits, raids, follows, pesos, multiplicador, ajustes manuales y no contados.
+- Tiempo por tipo con su %, el **multiplicador vez por vez** (duración, movimientos y extra que dio), día por día, aportes por hora, top de subs, bits y raids, y los 10 momentos más grandes.
+- Solo lee: no cambia nada, se puede abrir con el timer corriendo. **ACTUALIZAR** vuelve a leer los datos.
+- Entra con la misma cuenta de Google del panel (solo admins).
+- Si se borra el historial, las estadísticas empiezan de cero: si quieres guardarlas, exporta el JSON de Firebase antes.
+- Si cambias de proyecto de Firebase, pega también la configuración en `estadisticas.html` (busca `firebaseConfig`).
 
 ---
 

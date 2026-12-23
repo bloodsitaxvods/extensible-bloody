@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estadísticas del extensible · BLOODSITAX</title>
+<style>
+  :root { --pink: #FF007F; --hot: #FF4FA0; --soft: #FFB3D9; --red: #FF3355; --white: #F4F1F3; --bg: #07070A; --card: #0E0D12; --line: #26202A; --mut: #8E8790; --txt: #E9E4E8; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--txt); }
+  body { font-family: ui-monospace, "JetBrains Mono", "Cascadia Mono", "SF Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: clamp(14px, 3vw, 32px); }
+  button { font: inherit; cursor: pointer; }
+  .gate { min-height: 80vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; color: var(--mut); }
+  .gate h1 { color: var(--pink); letter-spacing: .3em; margin: 0; }
+  .gate code { color: var(--white); }
+  .btn { background: transparent; color: var(--pink); border: 1px solid var(--pink); border-radius: 8px; padding: 10px 18px; letter-spacing: .12em; font-weight: 700; text-transform: uppercase; font-size: 13px; }
+  .btn:hover { background: rgba(255,0,127,.12); box-shadow: 0 0 14px rgba(255,0,127,.35); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.ghost { color: var(--mut); border-color: var(--line); }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+  .title { margin: 0; color: var(--pink); font-size: clamp(20px, 3.4vw, 30px); font-weight: 700; letter-spacing: .32em; text-shadow: 0 0 18px rgba(255,0,127,.45); }
+  .acts { display: flex; gap: 10px; align-items: center; }
+  .meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 26px; color: var(--mut); font-size: 13px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; min-width: 0; }
+  .card.hero { background: linear-gradient(160deg, #2A0716 0%, var(--card) 70%); border-color: var(--pink); box-shadow: 0 0 28px rgba(255,0,127,.12); }
+  .lab { color: var(--mut); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+  .big { font-size: clamp(26px, 3.2vw, 36px); font-weight: 700; color: var(--white); margin: 14px 0 10px; white-space: nowrap; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .big small { font-size: 14px; font-weight: 400; color: var(--mut); }
+  .note { color: var(--mut); font-size: 13px; line-height: 1.6; }
+  .note b, .lines b { color: var(--white); }
+  .sec { display: flex; align-items: center; gap: 10px; margin: 36px 0 16px; font-size: 14px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--white); }
+  .sec::before { content: ""; width: 4px; height: 18px; border-radius: 2px; background: var(--pink); box-shadow: 0 0 10px var(--pink); }
+  .sec small { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--mut); font-size: 12px; }
+  .sum { border-left: 4px solid var(--c, var(--pink)); }
+  .lines { margin: 0; padding: 0; list-style: none; color: var(--mut); font-size: 13.5px; line-height: 2; }
+  .c1 { --c: #FF007F; } .c2 { --c: #FF4FA0; } .c3 { --c: #FFB3D9; } .c4 { --c: #F4F1F3; } .c5 { --c: #FF3355; } .c6 { --c: #C2185B; } .c7 { --c: #FF8FC4; } .c8 { --c: #6E6670; }
+  .two { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  .h { margin: 0 0 4px; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--white); font-weight: 700; }
+  .d { margin: 0 0 16px; font-size: 12px; color: var(--mut); }
+  .tw { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--mut); font-weight: 400; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 8px; border-bottom: 1px solid #1A161E; white-space: nowrap; }
+  th.n, td.n { text-align: right; }
+  td.rk { color: var(--pink); font-weight: 700; width: 2em; }
+  td.w { white-space: normal; min-width: 200px; }
+  td.b { color: var(--white); font-weight: 700; }
+  td.hi { color: var(--pink); font-weight: 700; }
+  td.dim { color: var(--mut); }
+  tbody tr:hover td { background: #141118; }
+  tfoot td { padding: 10px 8px; }
+  tfoot tr.tot td { color: var(--white); font-weight: 700; border-top: 1px solid var(--line); }
+  tfoot tr.sub td { color: var(--mut); font-size: 12.5px; }
+  td.bar { width: 34%; min-width: 120px; }
+  .trk { height: 12px; background: #17141B; border-radius: 6px; overflow: hidden; }
+  .fl { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #C2185B, #FF007F); box-shadow: 0 0 10px rgba(255,0,127,.5); }
+  .fl.neg { background: #4A4450; box-shadow: none; }
+  .chart { position: relative; height: 230px; display: flex; flex-direction: column; }
+  .plot { flex: 1; display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid #3A333F; position: relative; }
+  .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; min-width: 0; }
+  .bar2 { border-radius: 3px 3px 0 0; background: #B0215F; min-height: 1px; }
+  .bar2.top { background: var(--pink); box-shadow: 0 0 10px rgba(255,0,127,.55); }
+  .col:hover .bar2 { background: var(--hot); }
+  .xl { display: flex; gap: 3px; margin-top: 6px; }
+  .xl span { flex: 1; text-align: center; font-size: 10.5px; color: var(--mut); min-width: 0; overflow: hidden; white-space: nowrap; }
+  .tip { position: absolute; pointer-events: none; display: none; z-index: 5; background: #15121A; border: 1px solid var(--pink); border-radius: 8px; padding: 8px 12px; font-size: 12px; white-space: nowrap; line-height: 1.6; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+  .tip div:first-child { color: var(--pink); font-weight: 700; }
+  details { margin-top: 30px; }
+  summary { cursor: pointer; color: var(--white); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+  details ul { margin: 12px 0 0; padding-left: 18px; color: var(--mut); font-size: 12.5px; line-height: 1.8; }
+  .err { color: var(--red); font-size: 13px; margin: 0 0 16px; }
+  .empty { color: var(--mut); font-size: 13px; padding: 10px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="gate" id="gate">
+    <h1>ESTADÍSTICAS</h1>
+    <div id="gateMsg">Cargando...</div>
+    <button class="btn" id="btnLogin" hidden>Entrar con Google</button>
+    <button class="btn ghost" id="btnOther" hidden>Usar otra cuenta</button>
+  </div>
+
+  <div id="app" hidden>
+    <div class="top">
+      <h1 class="title">ESTADÍSTICAS DEL EXTENSIBLE</h1>
+      <div class="acts"><button class="btn" id="btnRefresh">Actualizar</button></div>
+    </div>
+    <div class="meta"><span id="mRange">—</span><span><span id="mWho"></span> · hora Perú · <span id="mAt"></span></span></div>
+    <p class="err" id="err" hidden></p>
+
+    <section class="grid">
+      <div class="card hero"><div class="lab">Tiempo total del directo</div><div class="big" id="kUptime">—</div><div class="note" id="kUptimeN"></div></div>
+      <div class="card"><div class="lab">Sumado al timer</div><div class="big" id="kSum">—</div><div class="note" id="kSumN"></div></div>
+      <div class="card"><div class="lab">Timer corriendo</div><div class="big" id="kRun">—</div><div class="note">tiempo que el timer estuvo bajando</div></div>
+      <div class="card"><div class="lab">Timer en pausa</div><div class="big" id="kPause">—</div><div class="note" id="kPauseN"></div></div>
+      <div class="card"><div class="lab">Estado</div><div class="big" id="kEnd">—</div><div class="note" id="kEndN"></div></div>
+    </section>
+
+    <div class="sec">Resumen</div>
+    <section class="grid" id="cards"></section>
+
+    <div class="sec">Tiempo agregado por tipo <small>lo que sumó cada cosa al timer, con el multiplicador incluido</small></div>
+    <section class="card"><div class="tw"><table>
+      <thead><tr><th>Tipo</th><th></th><th class="n">Tiempo sumado</th><th class="n">Con multiplicador</th><th class="n">Veces</th><th class="n">% del total</th></tr></thead>
+      <tbody id="tTypes"></tbody>
+      <tfoot id="tTypesF"></tfoot>
+    </table></div></section>
+
+    <div class="sec">Multiplicador, vez por vez <small>cada vez que se activó: cuánto duró, qué cayó y cuánto extra dio</small></div>
+    <section class="card"><div class="tw"><table>
+      <thead><tr><th class="n">#</th><th>Inicio</th><th class="n">Factor</th><th class="n">Puesto en</th><th class="n">Duró</th><th class="n">Movimientos</th><th class="n">Sumado</th><th class="n">Extra del multiplicador</th></tr></thead>
+      <tbody id="tX2"></tbody>
+    </table></div></section>
+
+    <div class="sec">Día por día <small>de medianoche a medianoche, hora de Perú</small></div>
+    <section class="two">
+      <div class="card"><h2 class="h">Tiempo sumado por día</h2><p class="d">Pasa el cursor sobre una barra para ver el detalle</p><div class="chart" id="gDays"></div></div>
+      <div class="card"><h2 class="h">Aportes por hora</h2><p class="d">Subs, bits, pesos, follows y raids según la hora del día</p><div class="chart" id="gHours"></div></div>
+    </section>
+    <section class="card" style="margin-top:16px"><div class="tw"><table>
+      <thead><tr><th>Día</th><th class="n">Timer corriendo</th><th class="n">Subs</th><th class="n">Bits</th><th class="n">Pesos</th><th class="n">Follows</th><th class="n">Raids</th><th class="n">x2</th><th class="n">Movim.</th><th class="n">Automático</th><th class="n">Manual</th><th class="n">Total</th></tr></thead>
+      <tbody id="tDays"></tbody>
+    </table></div></section>
+
+    <div class="sec">Quién aportó más</div>
+    <section class="grid">
+      <div class="card"><h2 class="h">Regalaron más subs</h2><div class="tw"><table><tbody id="tGift"></tbody></table></div></div>
+      <div class="card"><h2 class="h">Dieron más bits</h2><div class="tw"><table><tbody id="tBits"></tbody></table></div></div>
+      <div class="card"><h2 class="h">Raids recibidos</h2><div class="tw"><table><tbody id="tRaids"></tbody></table></div></div>
+    </section>
+
+    <div class="sec">Los momentos más grandes <small>los 10 aportes de una sola vez que más tiempo sumaron</small></div>
+    <section class="card"><div class="tw"><table>
+      <thead><tr><th></th><th>Qué pasó</th><th>Cuándo</th><th class="n">Tiempo</th></tr></thead>
+      <tbody id="tBig"></tbody>
+    </table></div></section>
+
+    <details>
+      <summary>Cómo se cuentan estos números</summary>
+      <ul>
+        <li>Todo sale del historial del panel y de los recuadros de Subs, Bits y Pesos acumulados. Esta página solo lee: no cambia nada.</li>
+        <li>Tiempo total del directo es el contador de tiempo total, con sus pausas y restas.</li>
+        <li>Automático es lo que el panel sumó solo desde Twitch; manual es lo que se sumó o quitó con botones, incluidas donaciones y pagos.</li>
+        <li>El extra del multiplicador es la parte del tiempo que no habría llegado sin él.</li>
+        <li>No contados son movimientos que llegaron pero no sumaron tiempo (raid con pocos viewers, timer terminado, follow repetido, etc.).</li>
+        <li>Si el historial se borra, estas estadísticas empiezan de cero.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   Cálculo de estadísticas (función pura, sin Firebase)
+   data = { history: {...}, tally, bits, pesos, uptime, followsMeta, timer }
+================================================================ */
+(function () {
+  const OFF = -5 * 3600e3;                                   // Perú: UTC-5 todo el año
+  const DAY = 864e5;
+  const pad = (n) => String(n).padStart(2, "0");
+  const loc = (t) => new Date(t + OFF);
+  const dayKey = (t) => { const d = loc(t); return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()); };
+  const fmtDT = (t) => { const d = loc(t); return pad(d.getUTCDate()) + "/" + pad(d.getUTCMonth() + 1) + " " + pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + ":" + pad(d.getUTCSeconds()); };
+  const fmtDM = (t) => fmtDT(t).slice(0, 11);
+  const hms = (ms, floor) => { const neg = ms < 0; let s = (floor ? Math.floor : Math.round)(Math.abs(ms) / 1000); const h = Math.floor(s / 3600); s -= h * 3600; return (neg ? "-" : "") + h + ":" + pad(Math.floor(s / 60)) + ":" + pad(s % 60); };
+  const words = (ms) => {
+    const neg = ms < 0; let s = Math.round(Math.abs(ms) / 1000);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); s = s % 60;
+    const p = []; if (h) p.push(h + " h"); if (m) p.push(m + " min"); if (s) p.push(s + " seg");
+    return (neg ? "-" : "") + (p.join(" ") || "0 seg");
+  };
+  const N = (n) => Math.round(n).toLocaleString("en-US");
+  const factorOf = (text) => { const m = /·\s*x([\d.]+)\s*$/.exec(text); return m ? +m[1] : 1; };
+  const subsIn = (text) => { const m = /\((\d+) subs\)/.exec(text); return m ? +m[1] : 1; };
+
+  function classify(e) {
+    const t = e.text || "";
+    let m;
+    if (/^Follow (de|sumado a mano)/.test(t)) return { cat: "follows" };
+    if ((m = /^Raid de (\S+) con (\d+) viewers/.exec(t))) return { cat: "raids", who: m[1], viewers: +m[2] };
+    if ((m = /^([\d,.]+) bits de (\S+)/.exec(t))) return { cat: "bits", bits: +m[1].replace(/,/g, ""), who: m[2], auto: true };
+    if ((m = /^([\d,.]+) bits agregados al timer/.exec(t))) return { cat: "bits", bits: +m[1].replace(/,/g, "") };
+    if ((m = /^Donación PayPal de ([\d,.]+) (MXN|USD)/.exec(t))) return { cat: "pesos", mxn: m[2] === "MXN" ? +m[1].replace(/,/g, "") : 0, usd: m[2] === "USD" ? +m[1] : 0, paypal: true };
+    if ((m = /^\$([\d,.]+) MXN agregados al timer/.exec(t))) return { cat: "pesos", mxn: +m[1].replace(/,/g, ""), pago: true };
+    if (/^Agregado a mano/.test(t)) return { cat: "add" };
+    if (/^Quitado a mano/.test(t)) return { cat: "rem" };
+    if (/^Sobrescrito/.test(t)) return { cat: "over" };
+    if ((m = /^Regalo de (.+?): (\d+) subs (T\d|Prime)/.exec(t))) return { cat: "subs", gift: true, who: m[1], n: subsIn(t), tier: m[3] };
+    if ((m = /^Sub (T\d|Prime) regalado por (\S+)/.exec(t))) return { cat: "subs", gift: true, who: m[2], n: subsIn(t), tier: m[1] };
+    if ((m = /^(Resub|Sub) (T\d|Prime) de /.exec(t))) return { cat: "subs", own: true, n: subsIn(t), tier: m[2] };
+    if ((m = /^Sub Tier (\d) sumado a mano/.exec(t))) return { cat: "subs", manual: true, n: 1, tier: "T" + m[1] };
+    if ((m = /^(\d+) subs? (T\d) agregados al timer/.exec(t))) return { cat: "subs", manual: true, n: +m[1], tier: m[2] };
+    return { cat: "other" };
+  }
+
+  window.computeStats = function (data, nowMs) {
+    const now = nowMs || Date.now();
+    const h = Object.values(data.history || {}).filter((e) => e && typeof e.ts === "number").sort((a, b) => a.ts - b.ts);
+    const S = { empty: !h.length };
+    if (!h.length) return S;
+    const first = h[0].ts, last = h[h.length - 1].ts;
+    const endE = h.find((e) => e.kind === "end");
+    const timer = data.timer || {};
+    const CATS = ["subs", "pesos", "bits", "raids", "follows", "add", "rem", "over", "other"];
+    const cat = {}; CATS.forEach((c) => (cat[c] = { ms: 0, x2: 0, n: 0 }));
+    const sub = { T1: 0, T2: 0, T3: 0, Prime: 0, gift: 0, own: 0, manual: 0, x2: 0, fix: 0 };
+    const bits = { cheers: 0, x2c: 0, x2b: 0, big: 0, bigWho: "", man: 0, manN: 0 };
+    const raid = { n: 0, viewers: 0, big: 0, bigWho: "", x2: 0 };
+    const fol = { n: 0, x2: 0, rec: 0 };
+    const pes = { paypal: 0, usd: 0, pagos: 0 };
+    const adj = { add: 0, addMs: 0, rem: 0, remMs: 0, by: {} };
+    const skip = { total: 0, raids: 0, follows: 0, bits: 0, subs: 0, other: 0 };
+    const gifters = {}, bitsBy = {}, raidsBy = {}, big = [];
+    const days = {}, hours = new Array(24).fill(0);
+    const D = (t) => (days[dayKey(t)] = days[dayKey(t)] || { auto: 0, man: 0, subs: 0, bits: 0, pesos: 0, follows: 0, raids: 0, x2: 0, mov: 0, run: 0 });
+    let auto = 0, man = 0, extra = 0, x2mov = 0, x2ms = 0;
+    let pauses = 0, pausedMs = 0, pauseAt = null, runAt = null; const runs = [];
+    const wins = []; let win = null;
+    const upAdj = [];
+
+    for (const e of h) {
+      const t = e.text || "", k = e.kind || "", dl = typeof e.delta === "number" ? e.delta : 0;
+      if (t === "Play" && k === "manual") { runAt = e.ts; if (pauseAt != null) { pausedMs += e.ts - pauseAt; pauseAt = null; } }
+      if (t === "Pausa" && k === "manual") { pauses++; pauseAt = e.ts; if (runAt != null) { runs.push([runAt, e.ts]); runAt = null; } }
+      if (k === "end" && runAt != null) { runs.push([runAt, e.ts]); runAt = null; }
+      if (/^Tiempo total: (restado|sumado)/.test(t)) upAdj.push(t.replace(/^Tiempo total: /, "").replace(/ \(quedó.*$/, ""));
+      if (/^Subs acumuladas: -(\d+)/.test(t)) sub.fix += +/-(\d+)/.exec(t)[1];
+      if (k === "x2") {
+        if (/activado/.test(t) && !win) { const f = /Multiplicador x([\d.]+)/.exec(t); win = { a: e.ts, f: f ? +f[1] : 2, set: (/\(([\d:]+)\)/.exec(t) || [])[1] || "" }; }
+        else if (/terminado/.test(t) && win) { win.b = e.ts; wins.push(win); win = null; }
+        continue;
+      }
+      if (k === "skip") {
+        skip.total++;
+        const c = classify(e).cat;
+        if (c === "raids") skip.raids++; else if (c === "follows") skip.follows++; else if (c === "bits") skip.bits++; else if (c === "subs") skip.subs++; else skip.other++;
+        continue;
+      }
+      if (!dl) continue;
+      const c = classify(e), m = factorOf(t), isX = /x2/.test(k) || m > 1, f = m > 1 ? m : (isX ? 2 : 1);
+      const day = D(e.ts);
+      cat[c.cat].ms += dl; cat[c.cat].n++;
+      if (isX) { cat[c.cat].x2 += dl; extra += dl * (1 - 1 / f); x2mov++; x2ms += dl; day.x2++; }
+      if (k.startsWith("auto")) { auto += dl; day.auto += dl; } else { man += dl; day.man += dl; }
+      day.mov++;
+      if (c.cat !== "add" && c.cat !== "rem" && c.cat !== "over" && c.cat !== "other") hours[loc(e.ts).getUTCHours()]++;
+      if (dl > 0 && c.cat !== "add" && c.cat !== "over") big.push({ text: t, ts: e.ts, ms: dl });
+      if (c.cat === "subs") {
+        sub[c.tier] = (sub[c.tier] || 0) + c.n; day.subs += c.n;
+        if (c.gift) { sub.gift += c.n; gifters[c.who] = (gifters[c.who] || 0) + c.n; }
+        else if (c.own) sub.own += c.n; else sub.manual += c.n;
+        if (isX) sub.x2 += c.n;
+      } else if (c.cat === "bits") {
+        day.bits += c.bits;
+        if (c.auto) { bits.cheers++; bitsBy[c.who] = (bitsBy[c.who] || 0) + c.bits; if (c.bits > bits.big) { bits.big = c.bits; bits.bigWho = c.who; } if (isX) { bits.x2c++; bits.x2b += c.bits; } }
+        else { bits.man += c.bits; bits.manN++; }
+      } else if (c.cat === "raids") {
+        raid.n++; raid.viewers += c.viewers; day.raids++; if (isX) raid.x2++;
+        const r = (raidsBy[c.who] = raidsBy[c.who] || { v: 0, n: 0 }); r.v += c.viewers; r.n++;
+        if (c.viewers > raid.big) { raid.big = c.viewers; raid.bigWho = c.who; }
+      } else if (c.cat === "follows") {
+        fol.n++; day.follows++; if (isX) fol.x2++; if (/Recuperado/.test(e.note || "")) fol.rec++;
+      } else if (c.cat === "pesos") {
+        day.pesos += c.mxn; if (c.paypal) { pes.paypal++; if (c.usd) pes.usd += c.usd; } if (c.pago) pes.pagos++;
+      } else if (c.cat === "add" || c.cat === "rem") {
+        if (c.cat === "add") { adj.add++; adj.addMs += dl; } else { adj.rem++; adj.remMs += dl; }
+        const who = String(e.by || "Panel").replace(/^Panel · /, "");
+        adj.by[who] = (adj.by[who] || 0) + 1;
+      }
+    }
+    // tramos que siguen abiertos
+    const ended = !!endE || !!timer.ended;
+    if (runAt != null) runs.push([runAt, timer.isRunning && !ended ? now : last]);
+    if (pauseAt != null && !ended) pausedMs += now - pauseAt;
+    if (win) { win.b = now; win.open = true; wins.push(win); }
+
+    // tiempo con el timer corriendo, repartido por día
+    let runMs = 0;
+    for (const [a, b] of runs) {
+      let cur = a;
+      while (cur < b) {
+        const next = Math.floor((cur + OFF) / DAY) * DAY + DAY - OFF;
+        const e2 = Math.min(b, next); D(cur).run += e2 - cur; runMs += e2 - cur; cur = e2;
+      }
+    }
+    // multiplicador vez por vez
+    const xr = wins.map((w, i) => {
+      const es = h.filter((e) => e.ts >= w.a && e.ts <= w.b + 2000 && /x2/.test(e.kind || "") && e.kind !== "x2" && (e.delta || 0) > 0);
+      const ms = es.reduce((s, e) => s + e.delta, 0);
+      const ex = es.reduce((s, e) => { const f = factorOf(e.text || "") > 1 ? factorOf(e.text) : w.f; return s + e.delta * (1 - 1 / f); }, 0);
+      return { n: i + 1, inicio: fmtDM(w.a), f: "x" + w.f, set: w.set, dur: hms(w.b - w.a) + (w.open ? " (activo)" : ""), durMs: w.b - w.a, mov: es.length, ms, extra: ex };
+    });
+
+    // tiempo total del directo
+    const up = data.uptime || {};
+    let upMs = null;
+    if (up.start > 0) upMs = Math.max(0, ((up.paused && up.pausedAt > 0) ? up.pausedAt : now) - up.start);
+
+    const net = auto + man;
+    const NAMES = { subs: "Subs", pesos: "Pesos y donaciones", bits: "Bits", raids: "Raids", follows: "Follows", add: "Agregado a mano", rem: "Quitado a mano", over: "Timer sobrescrito", other: "Otros" };
+    const types = CATS.filter((c) => cat[c].n > 0).map((c) => ({ name: NAMES[c], ms: cat[c].ms, x2: cat[c].x2, n: cat[c].n, pct: net ? (cat[c].ms / net) * 100 : 0 }));
+    const byDay = Object.keys(days).sort().map((k) => ({ day: k, ...days[k], total: days[k].auto + days[k].man }));
+    const tallyN = data.tally && typeof data.tally.count === "number" ? data.tally.count : sub.gift + sub.own + sub.manual - sub.fix;
+
+    Object.assign(S, {
+      fmt: { hms, words, N, fmtDT, fmtDM },
+      range: "Del " + fmtDT(first) + " al " + fmtDT(endE ? endE.ts : last), moves: h.length,
+      upMs, upFrom: fmtDM(first), upPaused: !!up.paused, upAdj,
+      net, auto, man, runMs, pausedMs, pauses,
+      ended, endAt: endE ? endE.ts : 0, timer,
+      subs: tallyN, sub, gifters: Object.keys(gifters).filter((g) => !/^An[oó]nimo$/i.test(g)).length,
+      bitsTotal: data.bits && typeof data.bits.total === "number" ? data.bits.total : null, bits,
+      raid, fol, folImp: data.followsMeta ? (data.followsMeta.added || data.followsMeta.total || 0) : 0,
+      pesosTotal: data.pesos && typeof data.pesos.total === "number" ? data.pesos.total : null, pes,
+      x2: { wins: xr, mov: x2mov, ms: x2ms, extra, longest: xr.length ? xr.reduce((a, b) => (b.durMs > a.durMs ? b : a)) : null, best: xr.length ? xr.reduce((a, b) => (b.extra > a.extra ? b : a)) : null },
+      adj, skip, types, cat,
+      byDay, hours,
+      topGift: Object.entries(gifters).sort((a, b) => b[1] - a[1]).slice(0, 10),
+      topBits: Object.entries(bitsBy).sort((a, b) => b[1] - a[1]).slice(0, 10),
+      topRaids: Object.entries(raidsBy).sort((a, b) => b[1].v - a[1].v).slice(0, 10),
+      big: big.sort((a, b) => b.ms - a.ms).slice(0, 10).map((b) => ({ text: b.text, when: fmtDM(b.ts), ms: b.ms })),
+    });
+    return S;
+  };
+})();
+</script>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+  import { getAuth, onAuthStateChanged, signInWithPopup, signInWithRedirect, GoogleAuthProvider, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+  // Mismo proyecto que el panel (index.html)
+  const firebaseConfig = {
+    apiKey: "AIzaSyD7YONLemU9lJf8OKhc5FWtr34TuRoj1LA",
+    authDomain: "extensible-bloody.firebaseapp.com",
+    databaseURL: "https://extensible-bloody-default-rtdb.firebaseio.com",
+    projectId: "extensible-bloody",
+    storageBucket: "extensible-bloody.firebasestorage.app",
+    messagingSenderId: "883479848870",
+    appId: "1:883479848870:web:fc01f0f9e7d8e657ba5167"
+  };
+  const COUNTER_EMAIL = "overlay@bloodsitax.app";
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+  const auth = getAuth(app);
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- acceso: solo admins del panel ----------
+  const provider = new GoogleAuthProvider();
+  $("btnLogin").addEventListener("click", () => {
+    $("gateMsg").textContent = "Abriendo Google...";
+    signInWithPopup(auth, provider).catch((e) => {
+      if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) signInWithRedirect(auth, provider);
+      else $("gateMsg").textContent = "No se pudo iniciar sesión (" + (e && e.code || "error") + ").";
+    });
+  });
+  $("btnOther").addEventListener("click", () => signOut(auth).then(() => location.reload()));
+  let started = false;
+  onAuthStateChanged(auth, async (user) => {
+    if (!user || user.email === COUNTER_EMAIL) {
+      $("gate").hidden = false; $("app").hidden = true;
+      $("gateMsg").textContent = "Entra con la misma cuenta de Google del panel.";
+      $("btnLogin").hidden = false; $("btnOther").hidden = true;
+      if (user) await signOut(auth);
+      return;
+    }
+    $("gateMsg").textContent = "Revisando permisos...";
+    $("btnLogin").hidden = true;
+    let ok = false;
+    try { ok = (await get(ref(db, "admins/" + user.uid))).val() === true; } catch (e) { ok = false; }
+    if (!ok) { $("gateMsg").textContent = "Esta cuenta (" + user.email + ") no tiene permiso para ver las estadísticas."; $("btnOther").hidden = false; return; }
+    $("gate").hidden = true; $("app").hidden = false;
+    $("mWho").textContent = user.email;
+    if (!started) { started = true; load(); }
+  });
+
+  // ---------- lectura (solo get: no escribe nada) ----------
+  async function read(path) { const s = await get(ref(db, path)); return s.val(); }
+  async function load() {
+    const btn = $("btnRefresh");
+    btn.disabled = true; btn.textContent = "Cargando...";
+    $("err").hidden = true;
+    try {
+      const [history, tally, bits, pesos, uptime, followsMeta, timer] = await Promise.all(
+        ["history", "meta/tally", "bits", "pesos", "uptime", "followsMeta", "timer"].map((p) => read(p).catch(() => null)));
+      if (history == null && tally == null && timer == null) throw new Error("sin datos");
+      render(window.computeStats({ history, tally, bits, pesos, uptime, followsMeta, timer }, Date.now()));
+    } catch (e) {
+      $("err").textContent = "No se pudieron leer los datos. Revisa la conexión y dale a ACTUALIZAR.";
+      $("err").hidden = false;
+    } finally { btn.disabled = false; btn.textContent = "Actualizar"; }
+  }
+  $("btnRefresh").addEventListener("click", load);
+
+  // ---------- dibujo ----------
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
+  function line(parts) {   // parts: ["texto", ["negrita"], ...]
+    const li = el("li");
+    parts.forEach((p) => li.append(Array.isArray(p) ? el("b", null, String(p[0])) : document.createTextNode(p)));
+    return li;
+  }
+  function card(color, label, value, unit, lines) {
+    const c = el("div", "card sum " + color);
+    c.append(el("div", "lab", label));
+    const b = el("div", "big"); b.append(el("span", null, value)); if (unit) b.append(el("small", null, unit)); c.append(b);
+    const ul = el("ul", "lines"); lines.forEach((l) => ul.append(line(l))); c.append(ul);
+    return c;
+  }
+  function rows(tb, list, cols, emptyText) {
+    if (!list.length) { const tr = el("tr"); const td = el("td", "empty", emptyText || "Sin datos todavía."); td.colSpan = cols; tr.append(td); tb.replaceChildren(tr); return; }
+    tb.replaceChildren(...list);
+  }
+  function tr(cells) { const r = el("tr"); cells.forEach(([t, c]) => r.append(el("td", c || "", t))); return r; }
+
+  function bars(box, items, opt) {
+    box.replaceChildren();
+    if (!items.length) { box.append(el("div", "empty", "Sin datos todavía.")); return; }
+    const plot = el("div", "plot"), xl = el("div", "xl"), tip = el("div", "tip");
+    const max = Math.max(1, ...items.map((i) => i.v));
+    const every = Math.max(1, Math.ceil(items.length * (opt.minLabel || 34) / Math.max(200, box.clientWidth)));
+    items.forEach((it, i) => {
+      const col = el("div", "col"), b = el("div", "bar2" + (it.v === max && it.v > 0 ? " top" : ""));
+      b.style.height = (Math.max(0, it.v) / max * 100) + "%";
+      col.append(b); plot.append(col);
+      xl.append(el("span", null, i % every ? "" : it.label));
+      col.addEventListener("mouseenter", () => {
+        tip.replaceChildren(...it.tip.map((t) => el("div", null, t)));
+        tip.style.display = "block";
+        const bx = box.getBoundingClientRect(), cx = col.getBoundingClientRect();
+        const left = Math.max(0, Math.min(bx.width - tip.offsetWidth, cx.left - bx.left + cx.width / 2 - tip.offsetWidth / 2));
+        tip.style.left = left + "px"; tip.style.top = "0px";
+      });
+      col.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+    });
+    box.append(plot, xl, tip);
+  }
+
+  let lastS = null;
+  function render(S) {
+    lastS = S;
+    $("mAt").textContent = "actualizado " + new Date().toLocaleTimeString("es-MX", { timeZone: "America/Lima", hour12: false });
+    if (S.empty) { $("mRange").textContent = "Todavía no hay movimientos en el historial."; return; }
+    const { hms, words, N } = S.fmt;
+    $("mRange").textContent = S.range + " · " + N(S.moves) + " movimientos";
+
+    $("kUptime").textContent = S.upMs == null ? "-" : hms(S.upMs, true);
+    $("kUptimeN").textContent = S.upMs == null ? "sin inicio guardado" :
+      "desde el " + S.upFrom + (S.upPaused ? " · en pausa" : "") + (S.upAdj.length ? " · ajustes: " + S.upAdj.join(", ") : "");
+    $("kSum").textContent = hms(S.net);
+    $("kSumN").textContent = "automático " + words(S.auto) + " · manual " + words(S.man);
+    $("kRun").textContent = hms(S.runMs);
+    $("kPause").textContent = hms(S.pausedMs);
+    $("kPauseN").textContent = N(S.pauses) + (S.pauses === 1 ? " pausa" : " pausas");
+    if (S.ended) { $("kEnd").textContent = "Llegó a 0"; $("kEndN").textContent = S.endAt ? S.fmt.fmtDT(S.endAt).replace(" ", " a las ") : ""; }
+    else if (S.timer && S.timer.isRunning) { $("kEnd").textContent = "En curso"; $("kEndN").textContent = "quedan " + hms(Math.max(0, (S.timer.endTime || 0) - Date.now())); }
+    else { $("kEnd").textContent = "En pausa"; $("kEndN").textContent = "quedan " + hms(Math.max(0, (S.timer && S.timer.remainingMs) || 0)); }
+
+    const sb = S.sub, bt = S.bits, rd = S.raid, fl = S.fol, x = S.x2, aj = S.adj, sk = S.skip;
+    $("cards").replaceChildren(
+      card("c1", "Subs", N(S.subs), "contadas", [
+        ["Tier 1: ", [N(sb.T1)], " · Prime: ", [N(sb.Prime)]],
+        ["Tier 2: ", [N(sb.T2)], " · Tier 3: ", [N(sb.T3)]],
+        ["Propias: ", [N(sb.own)], " · Regaladas: ", [N(sb.gift)]],
+        ["A mano: ", [N(sb.manual)], " · Corregidas: ", [N(sb.fix)]],
+        ["Con multiplicador: ", [N(sb.x2)], " · Regalaron: ", [N(S.gifters)], " personas"],
+        ["Tiempo: ", [words(S.cat.subs.ms)]]]),
+      card("c2", "Bits", S.bitsTotal == null ? "-" : N(S.bitsTotal), "bits", [
+        ["Cheers: ", [N(bt.cheers)]],
+        ["Con multiplicador: ", [N(bt.x2c)], " cheers · ", [N(bt.x2b)], " bits"],
+        ["El más grande: ", [N(bt.big)], " bits" + (bt.bigWho ? " (" + bt.bigWho + ")" : "")],
+        ["A mano: ", [N(bt.man)], " bits en ", [N(bt.manN)], " veces"],
+        ["Tiempo: ", [words(S.cat.bits.ms)]]]),
+      card("c3", "Raids", N(rd.n), "raids", [
+        ["Viewers en total: ", [N(rd.viewers)]],
+        ["El más grande: ", [N(rd.big)], " viewers" + (rd.bigWho ? " (" + rd.bigWho + ")" : "")],
+        ["Con multiplicador: ", [N(rd.x2)], " · No contados: ", [N(sk.raids)]],
+        ["Tiempo: ", [words(S.cat.raids.ms)]]]),
+      card("c4", "Follows", N(fl.n), "follows", [
+        ["Con multiplicador: ", [N(fl.x2)]],
+        ["Recuperados por la revisión: ", [N(fl.rec)]],
+        ["Repetidos o apagados (no sumaron): ", [N(sk.follows)]],
+        ["Seguidores importados: ", [N(S.folImp)]],
+        ["Tiempo: ", [words(S.cat.follows.ms)]]]),
+      card("c5", "Pesos", S.pesosTotal == null ? "-" : "$" + N(S.pesosTotal), "MXN", [
+        ["Donaciones PayPal: ", [N(S.pes.paypal)]],
+        ["Pagos sumados al timer: ", [N(S.pes.pagos)]],
+        ["Tiempo: ", [words(S.cat.pesos.ms)]]]),
+      card("c6", "Multiplicador", N(x.wins.length), x.wins.length === 1 ? "vez" : "veces", [
+        ["El más largo: ", [x.longest ? x.longest.dur : "-"]],
+        ["El que más sumó: ", [x.best ? x.best.inicio : "-"]],
+        ["Movimientos con multiplicador: ", [N(x.mov)]],
+        ["Tiempo de esos movimientos: ", [words(x.ms)]],
+        ["Extra ganado por el multiplicador: ", [words(x.extra)]]]),
+      card("c7", "Ajustes manuales", N(aj.add + aj.rem), "ajustes", [
+        ["Agregados: ", [N(aj.add)], " · ", [words(aj.addMs)]],
+        ["Quitados: ", [N(aj.rem)], " · ", [words(aj.remMs)]],
+        ["Neto: ", [words(aj.addMs + aj.remMs)]],
+        ...Object.entries(aj.by).sort((a, b) => b[1] - a[1]).map(([w, n]) => [w + ": ", [N(n)]])]),
+      card("c8", "No contados", N(sk.total), "no sumaron", [
+        ["Raids: ", [N(sk.raids)], " · Follows: ", [N(sk.follows)]],
+        ["Bits: ", [N(sk.bits)], " · Subs: ", [N(sk.subs)]],
+        ["Otros: ", [N(sk.other)]]]),
+    );
+
+    // tiempo por tipo
+    const maxT = Math.max(1, ...S.types.map((t) => Math.abs(t.ms)));
+    rows($("tTypes"), S.types.map((t) => {
+      const r = el("tr"); r.append(el("td", null, t.name));
+      const b = el("td", "bar"), k = el("div", "trk"), f = el("div", "fl" + (t.ms < 0 ? " neg" : ""));
+      f.style.width = Math.max(1.5, Math.abs(t.ms) / maxT * 100) + "%"; k.append(f); b.append(k); r.append(b);
+      r.append(el("td", "n b", words(t.ms)), el("td", "n", words(t.x2)), el("td", "n", N(t.n)), el("td", "n", t.pct.toFixed(1) + "%"));
+      return r;
+    }), 6);
+    const ft = $("tTypesF");
+    const fr = (cls, label, val) => { const r = el("tr", cls); r.append(el("td", null, label), el("td")); const v = el("td", "n", val); v.colSpan = 4; r.append(v); return r; };
+    ft.replaceChildren(fr("tot", "Total agregado al timer", words(S.net)), fr("sub", "Automático (Twitch) / manual (botones del panel)", words(S.auto) + " / " + words(S.man)), fr("sub", "Extra que puso el multiplicador (ya incluido arriba)", words(x.extra)));
+
+    // multiplicador
+    const bestEx = Math.max(0, ...x.wins.map((w) => w.extra));
+    rows($("tX2"), x.wins.map((w) => tr([[w.n, "n rk"], [w.inicio], [w.f, "n"], [w.set, "n"], [w.dur, "n"], [N(w.mov), "n"], [hms(w.ms), "n"], [hms(w.extra), "n " + (w.extra === bestEx && bestEx > 0 ? "hi" : w.extra === 0 ? "dim" : "b")]])), 8, "No se activó el multiplicador.");
+
+    // por día
+    const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+    const dl = (k) => { const p = k.split("-"); return (+p[2]) + " " + MES[+p[1] - 1]; };
+    const maxD = Math.max(...S.byDay.map((d) => d.total));
+    bars($("gDays"), S.byDay.map((d) => ({ v: d.total, label: dl(d.day), tip: [dl(d.day) + " · " + hms(d.total), "Subs: " + N(d.subs) + " · Bits: " + N(d.bits), "Pesos: $" + N(d.pesos) + " · Follows: " + N(d.follows), "Raids: " + N(d.raids) + " · Timer corriendo: " + hms(d.run)] })), { minLabel: 44 });
+    bars($("gHours"), S.hours.map((v, i) => ({ v, label: String(i).padStart(2, "0"), tip: [String(i).padStart(2, "0") + ":00 a " + String(i).padStart(2, "0") + ":59", N(v) + (v === 1 ? " aporte" : " aportes")] })), { minLabel: 22 });
+    rows($("tDays"), S.byDay.map((d) => tr([[dl(d.day)], [hms(d.run), "n"], [N(d.subs), "n"], [N(d.bits), "n"], [N(d.pesos), "n"], [N(d.follows), "n"], [N(d.raids), "n"], [N(d.x2), "n"], [N(d.mov), "n"], [words(d.auto), "n"], [words(d.man), "n"], [words(d.total), "n " + (d.total === maxD ? "hi" : d.total <= 0 ? "dim" : "b")]])), 12);
+
+    // tops
+    rows($("tGift"), S.topGift.map(([w, n], i) => tr([[i + 1, "rk"], [w], [N(n) + (n === 1 ? " sub" : " subs"), "n b"]])), 3, "Nadie ha regalado subs.");
+    rows($("tBits"), S.topBits.map(([w, n], i) => tr([[i + 1, "rk"], [w], [N(n) + " bits", "n b"]])), 3, "Nadie ha mandado bits.");
+    rows($("tRaids"), S.topRaids.map(([w, r], i) => tr([[i + 1, "rk"], [w], [N(r.v) + " viewers", "n b"], [r.n + (r.n === 1 ? " raid" : " raids"), "n dim"]])), 4, "No hay raids.");
+    rows($("tBig"), S.big.map((b, i) => tr([[i + 1, "rk"], [b.text, "w"], [b.when], [hms(b.ms), "n b"]])), 4);
+  }
+  let rT = 0;
+  window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(() => lastS && render(lastS), 200); });
+</script>
+</body>
+</html>

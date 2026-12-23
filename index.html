@@ -481,7 +481,7 @@
 
   <div class="brand">
     <h1>TIMER</h1><span>bloodsitax</span>
-    <span class="who"><span id="whoami"></span> <button class="ghost small" id="btnLogout">Salir</button></span>
+    <span class="who"><span id="whoami"></span> <button class="ghost small" id="btnStats" title="Abre las estadísticas del extensible en otra pestaña (solo lectura)">Estadísticas</button> <button class="ghost small" id="btnLogout">Salir</button></span>
   </div>
   <div class="ovlights">
     <div class="light" id="lightTimer" title="Overlay del timer en OBS con clave y chat conectado: es el que cuenta"><span class="ld"></span>Overlay timer <small id="lightTimerTx">sin contar</small></div>
@@ -1017,6 +1017,7 @@
       });
     });
     $("btnLogout").addEventListener("click", () => signOut(auth).then(() => location.reload()));
+    $("btnStats").addEventListener("click", () => window.open("estadisticas.html", "_blank"));
     onAuthStateChanged(auth, async (user) => {
       if (!user) { gate.classList.add("show"); gateMsg.textContent = ""; return; }
       if (user.email === COUNTER_EMAIL) { await signOut(auth); return; }
